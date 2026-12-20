@@ -3,29 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15161a">
 <title>BabyFlow</title>
 <style>
-  :root { --bg:#0f1115; --card:#1a1d24; --text:#f2f4f8; --muted:#8b93a5; --sleep:#5b6cff; --feed:#ff9f43; }
+  :root {
+    --bg:#15161a; --card:#1e2026; --text:#ece9e4; --muted:#8f8d94;
+    --sleep:#8c93c2; --sleep-text:#14152a;
+    --feed:#d9ab8e; --feed-text:#2a1b10;
+  }
   * { box-sizing:border-box; }
   body { margin:0; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font-family:-apple-system,"Segoe UI",sans-serif; padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
-  h1 { font-size:20px; margin:20px 0 12px; color:var(--muted); font-weight:600; }
+  h1 { font-size:18px; margin:20px 0 14px; color:var(--muted); font-weight:500; letter-spacing:.3px; }
   .stats { display:grid; gap:10px; }
-  .stat { background:var(--card); border-radius:16px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
-  .stat span:first-child { color:var(--muted); font-size:15px; }
-  .stat span:last-child { font-size:22px; font-weight:700; }
+  .stat { background:var(--card); border-radius:20px; padding:16px 18px; display:flex; justify-content:space-between; align-items:center; }
+  .label { color:var(--muted); font-size:15px; }
+  .val { font-size:22px; font-weight:600; text-align:left; }
+  .val small { display:block; font-size:13px; font-weight:400; color:var(--muted); margin-top:2px; }
   .buttons { margin-top:auto; display:grid; gap:12px; padding:20px 0; }
-  button { border:0; border-radius:24px; padding:34px 16px; font-size:26px; font-weight:700; color:#fff; }
-  #sleepBtn { background:var(--sleep); }
-  #feedBtn { background:var(--feed); }
-  button:active { transform:scale(0.98); }
+  button { border:0; border-radius:26px; padding:32px 16px; font-size:24px; font-weight:600; }
+  #sleepBtn { background:var(--sleep); color:var(--sleep-text); }
+  #feedBtn { background:var(--feed); color:var(--feed-text); }
+  button:active { transform:scale(0.98); opacity:.9; }
 </style>
 </head>
 <body>
 <h1>BabyFlow</h1>
 <div class="stats">
-  <div class="stat"><span>זמן ער</span><span id="awake">-</span></div>
-  <div class="stat"><span>שינה אחרונה</span><span id="lastSleep">-</span></div>
-  <div class="stat"><span>אכל לפני</span><span id="lastFeed">-</span></div>
+  <div class="stat"><span class="label">זמן ער</span><div class="val" id="awake">-</div></div>
+  <div class="stat"><span class="label">שינה אחרונה</span><div class="val" id="lastSleep">-</div></div>
+  <div class="stat"><span class="label">האכלה אחרונה</span><div class="val" id="lastFeed">-</div></div>
 </div>
 <div class="buttons">
   <button id="sleepBtn"></button>
@@ -41,8 +47,21 @@ function save(events) {
 }
 function fmt(ms) {
   const m = Math.floor(ms / 60000);
+  if (m < 1) return "פחות מדקה";
   if (m < 60) return m + " דק׳";
   return Math.floor(m / 60) + " שע׳ " + (m % 60) + " דק׳";
+}
+function clock(ms) {
+  return new Date(ms).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+}
+function show(id, main, sub) {
+  const el = document.getElementById(id);
+  el.textContent = main;
+  if (sub) {
+    const s = document.createElement("small");
+    s.textContent = sub;
+    el.appendChild(s);
+  }
 }
 function render() {
   const events = load();
@@ -53,14 +72,16 @@ function render() {
   const done = sleeps.filter(e => e.end !== null);
   const lastDone = done[done.length - 1];
   const lastFeed = feeds[feeds.length - 1];
-  document.getElementById("awake").textContent =
-    current ? "ישן עכשיו 😴" : lastDone ? fmt(now - lastDone.end) : "-";
-  document.getElementById("lastSleep").textContent =
-    lastDone ? fmt(lastDone.end - lastDone.start) : "-";
-  document.getElementById("lastFeed").textContent =
-    lastFeed ? fmt(now - lastFeed.start) : "-";
-  document.getElementById("sleepBtn").textContent =
-    current ? "☀️ התעורר" : "😴 נרדם";
+  show("awake",
+    current ? "ישן עכשיו" : lastDone ? fmt(now - lastDone.end) : "-",
+    current ? "מאז השעה " + clock(current.start) : lastDone ? "התעורר בשעה " + clock(lastDone.end) : "");
+  show("lastSleep",
+    lastDone ? fmt(lastDone.end - lastDone.start) : "-",
+    lastDone ? clock(lastDone.start) + " עד " + clock(lastDone.end) : "");
+  show("lastFeed",
+    lastFeed ? clock(lastFeed.start) : "-",
+    lastFeed ? "לפני " + fmt(now - lastFeed.start) : "");
+  document.getElementById("sleepBtn").textContent = current ? "☀️ התעורר" : "😴 נרדם";
 }
 document.getElementById("sleepBtn").addEventListener("click", () => {
   const events = load();
