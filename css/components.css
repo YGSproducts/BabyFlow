@@ -44,4 +44,10 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-lati
 .tl-label{font-size:var(--fs-caption);color:var(--text-soft);font-weight:700}
 .tl-dur{margin-inline-start:auto;color:var(--text-soft);font-size:var(--fs-caption);font-weight:700}
 .tl-empty{color:var(--text-soft);text-align:center;padding:var(--space-4)}
+/* Timeline as accordion */
+.timeline summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:var(--radius-md);padding:var(--space-4);box-shadow:var(--shadow-1);font-size:var(--fs-body);font-weight:800;margin-bottom:var(--space-3)}
+.timeline summary::-webkit-details-marker{display:none}
+.timeline summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--icon);border-bottom:2px solid var(--icon);transform:rotate(45deg);transition:transform .2s;margin-inline-end:var(--space-1)}
+.timeline[open] summary::after{transform:rotate(-135deg)}
+.tl-count{color:var(--text-soft);font-weight:700;font-size:var(--fs-caption);margin-inline-start:var(--space-2)}
 
