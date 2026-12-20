@@ -31,3 +31,17 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-lati
 .action svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #sleepBtn{background:var(--btn-sleep-bg);color:var(--btn-sleep-text)}
 #feedBtn{background:var(--btn-feed-bg);color:var(--btn-feed-text)}
+/* Timeline + sticky action buttons */
+.screen{overflow:clip}
+.actions{position:sticky;bottom:0;margin-top:auto;padding:var(--space-4) 0 calc(env(safe-area-inset-bottom) + var(--space-2));background:linear-gradient(to top,var(--bg) 72%,transparent)}
+.timeline{margin-top:var(--space-6)}
+.section-title{font-size:var(--fs-title);font-weight:800;margin:0 0 var(--space-3)}
+.tl-row{display:flex;align-items:center;gap:var(--space-3);background:var(--surface);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);box-shadow:var(--shadow-1);margin-bottom:var(--space-2)}
+.tl-row.latest{outline:2px solid var(--c-lilac)}
+.tl-ico{width:40px;height:40px;flex:none;border-radius:50%;background:var(--surface-soft);color:var(--icon);display:grid;place-items:center}
+.tl-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tl-time{font-weight:800}
+.tl-label{font-size:var(--fs-caption);color:var(--text-soft);font-weight:700}
+.tl-dur{margin-inline-start:auto;color:var(--text-soft);font-size:var(--fs-caption);font-weight:700}
+.tl-empty{color:var(--text-soft);text-align:center;padding:var(--space-4)}
+
