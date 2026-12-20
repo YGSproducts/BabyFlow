@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now" };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed" };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -33,6 +33,7 @@ function render(){
   setBtn("sleepBtn", cur?I.sun:I.moon, cur?T.wokeUp:T.fell);
   setBtn("feedBtn", I.bottle, T.fed);
   $("themeBtn").innerHTML = document.body.classList.contains("night") ? I.day : I.night;
+  renderTimeline();
 }
 $("sleepBtn").addEventListener("click", function(){
   var ev = load(), open = ev.filter(function(e){return e.type==="sleep"&&e.end===null;})[0];
@@ -45,3 +46,21 @@ $("feedBtn").addEventListener("click", function(){
 $("themeBtn").addEventListener("click", function(){ document.body.classList.toggle("night"); render(); });
 setInterval(render, 30000);
 render();
+function renderTimeline(){
+  var ev = load(), now = Date.now();
+  var d = new Date(); d.setHours(0,0,0,0);
+  var today = ev.filter(function(e){ return e.start >= d.getTime(); })
+                .sort(function(a,b){ return b.start - a.start; });
+  var box = $("timeline");
+  $("tlCount").textContent = today.length ? "\u00b7 " + today.length : "";
+  if(!today.length){ box.innerHTML = '<div class="tl-empty">'+T.tlEmpty+'</div>'; return; }
+  box.innerHTML = today.map(function(e,i){
+    var isSleep = e.type === "sleep";
+    var time = isSleep ? clock(e.start) + (e.end ? " \u2013 " + clock(e.end) : "") : clock(e.start);
+    var dur = isSleep ? fmt((e.end || now) - e.start) + (e.end ? "" : " \u2026") : "";
+    return '<div class="tl-row' + (i === 0 ? ' latest' : '') + '">' +
+      '<div class="tl-ico">' + (isSleep ? I.moon : I.bottle) + '</div>' +
+      '<div><div class="tl-time">' + time + '</div><div class="tl-label">' + (isSleep ? T.sleepLbl : T.feedLbl) + '</div></div>' +
+      '<div class="tl-dur">' + dur + '</div></div>';
+  }).join("");
+}
