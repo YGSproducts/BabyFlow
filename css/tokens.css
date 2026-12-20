@@ -1,0 +1,29 @@
+/* BabyFlow Design Tokens - the single source of truth for the look */
+:root{
+  --c-deep:#554665; --c-lavender:#9181B1; --c-lilac:#C2B8DC; --c-peach:#F8C9B8;
+  --c-cream:#FAE6D5; --c-warm-white:#FAF5F3; --c-rose:#CC85A0;
+  --gradient-brand:linear-gradient(135deg,#C2B8DC,#D6B7CC,#F8C9B8);
+
+  --bg:var(--c-warm-white); --surface:#FFFFFF; --surface-soft:var(--c-cream);
+  --text:var(--c-deep); --text-soft:#6B5A7B; --icon:var(--c-lavender);
+  --hero-bg:var(--gradient-brand); --hero-text:var(--c-deep);
+  --btn-sleep-bg:var(--c-lilac); --btn-sleep-text:var(--c-deep);
+  --btn-feed-bg:var(--c-peach); --btn-feed-text:var(--c-deep);
+  --blob:#C2B8DC; --moon:#FAE6D5; --star:#F8C9B8; --wave-1:#CC85A0; --wave-2:#FAF5F3;
+
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
+  --radius-md:20px; --radius-lg:28px; --radius-xl:36px;
+  --shadow-1:0 4px 16px rgba(85,70,101,.08);
+  --shadow-2:0 10px 30px rgba(85,70,101,.16);
+  --font-latin:"Nunito",ui-rounded,"SF Pro Rounded",system-ui,sans-serif;
+  --font-hebrew:"Heebo",system-ui,sans-serif;
+  --fs-caption:13px; --fs-body:16px; --fs-title:20px; --fs-display:46px;
+}
+body.night{
+  --bg:#1F1A26; --surface:#2B2433; --surface-soft:#352C40;
+  --text:#FAF5F3; --text-soft:#CFC4DA; --icon:#C2B8DC;
+  --hero-bg:linear-gradient(135deg,#4A3C5C,#6A4F6B,#8C5F66); --hero-text:#FAF5F3;
+  --btn-sleep-bg:#8D7FB0; --btn-sleep-text:#1F1A26;
+  --btn-feed-bg:#E3A992; --btn-feed-text:#1F1A26;
+  --blob:#554665; --moon:#6B5A7B; --star:#E3A992; --wave-1:#E3A992; --wave-2:#1F1A26;
+}
