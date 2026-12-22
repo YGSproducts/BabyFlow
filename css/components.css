@@ -112,3 +112,4 @@ button.tl-gap{width:100%;color:var(--text);font-family:inherit;font-size:var(--f
 .share .btn{padding:0 var(--space-5)}
 .member{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);font-weight:700}
 .member span{min-width:0;overflow-wrap:anywhere}
+#shLink{width:100%;margin-bottom:var(--space-5)}

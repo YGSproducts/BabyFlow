@@ -62,6 +62,15 @@ $("shForm").addEventListener("submit", ev => {
     "Added. Now ask them to open the app and create an account with this email");
 });
 
+/* Opens the phone's share menu (WhatsApp, Messages...). The link holds no data: only members can open the diary */
+$("shLink").addEventListener("click", async () => {
+  const text = "Join our BabyFlow diary:\n1. Open the link in Safari, tap Share, then Add to Home Screen\n2. Open BabyFlow from the new icon and tap Create an account\n3. Use the email I added, and confirm it from the email you get (check spam)", url = location.origin + location.pathname;
+  try {
+    if(navigator.share){ await navigator.share({ title: "BabyFlow", text: text, url: url }); }
+    else { await navigator.clipboard.writeText(text + "\n" + url); $("shErr").textContent = "Copied. Paste it in a message"; }
+  } catch(e){ if(e.name !== "AbortError") $("shErr").textContent = "Could not share. The link is " + url; }
+});
+
 /* ---------- Login screen ---------- */
 const SCREENS = {
   signin: { title: "Welcome back", note: "Sign in to keep your diary safe and shared.", submit: "Sign in", alt: "New here? Create an account" },
@@ -72,7 +81,7 @@ const SCREENS = {
 function show(m, note){
   mode = m; const s = SCREENS[m], form = m === "signin" || m === "signup";
   $("gTitle").textContent = s.title; $("gNote").textContent = note || s.note;
-  $("gForm").hidden = !form; $("gMain").hidden = form; $("gForgot").hidden = m !== "signin";
+  $("gForm").hidden = !form; $("gMain").hidden = form; $("gForgot").hidden = m !== "signin" && m !== "verify"; $("gForgot").textContent = m === "verify" ? "Use a different email" : "Forgot password?";
   $("gSubmit").textContent = s.submit || ""; $("gMain").textContent = s.main || ""; $("gAlt").textContent = s.alt;
   $("gPass").autocomplete = m === "signup" ? "new-password" : "current-password";
   $("gErr").textContent = ""; $("gate").hidden = false;
@@ -114,10 +123,11 @@ $("gMain").addEventListener("click", () => run(async () => {
 $("gAlt").addEventListener("click", () => {
   if(mode === "signin") show("signup");
   else if(mode === "signup") show("signin");
-  else if(mode === "verify") run(async () => { await sendEmailVerification(auth.currentUser); $("gErr").textContent = "Sent. Check spam too"; });
+  else if(mode === "verify") run(async () => { await sendEmailVerification(auth.currentUser); $("gErr").textContent = "Sent again. It can take a few minutes"; });
   else run(() => findBaby(auth.currentUser));
 });
 $("gForgot").addEventListener("click", () => run(async () => {
+  if(mode === "verify"){ await signOut(auth); show("signup"); return; } /* typo in the address */
   const mail = $("gEmail").value.trim();
   if(!mail){ $("gErr").textContent = "Type your email first"; return; }
   await sendPasswordResetEmail(auth, mail); $("gErr").textContent = "If this email has an account, a reset link was sent";
@@ -127,7 +137,7 @@ $("gSkip").addEventListener("click", () => { $("gate").hidden = true; });
 /* ---------- Who is signed in, and which baby ---------- */
 async function route(u){
   if(!u){ show("signin"); return; }
-  if(!u.emailVerified){ show("verify", "We sent a link to " + u.email + ". Open it, then come back here."); return; }
+  if(!u.emailVerified){ show("verify", "We sent a link to " + u.email + ". Open it, then come back here. The sender is noreply@" + firebaseConfig.authDomain + "."); return; }
   const saved = getJSON(LINK, null);
   if(saved && saved.uid === u.uid){ $("gate").hidden = true; subscribe(saved); return; }
   await run(() => findBaby(u));
