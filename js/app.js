@@ -71,8 +71,17 @@ function render(){
 }
 $("sleepBtn").addEventListener("click", function(){
   var ev = load(), open = openSleep(ev, Date.now());
-  if(open){ open.end = Date.now(); } else { open = {id:newId(),type:"sleep",start:Date.now(),end:null}; ev.push(open); }
-  commit(ev, open.id);
+  var now = Date.now(), MIN = 60000, id;
+  if(open){ /* Woke up. A sleep shorter than a minute is not kept */
+    id = open.id;
+    if(now - open.start < MIN){ ev = ev.filter(function(e){ return e.id !== id; }); } else { open.end = now; }
+  } else { /* Fell asleep. If he woke less than a minute ago, the same sleep simply continues */
+    var prev = ev.filter(function(e){ return e.type === "sleep" && e.start !== null && e.end !== null && e.end <= now && now - e.end < MIN; })
+                 .sort(function(x,y){ return y.end - x.end; })[0];
+    if(prev){ prev.end = null; id = prev.id; }
+    else { id = newId(); ev.push({id:id,type:"sleep",start:now,end:null}); }
+  }
+  commit(ev, id);
 });
 $("feedBtn").addEventListener("click", function(){
   var ev = load(), n = Date.now(); var e = {id:newId(),type:"feed",start:n,end:n}; ev.push(e); commit(ev, e.id);
