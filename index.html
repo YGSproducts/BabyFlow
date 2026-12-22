@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/tokens.css?v=6">
-<link rel="stylesheet" href="css/components.css?v=6">
+<link rel="stylesheet" href="css/tokens.css?v=7">
+<link rel="stylesheet" href="css/components.css?v=7">
 </head>
 <body>
 <div class="screen">
@@ -75,8 +75,16 @@
     <h2>Account</h2>
     <p class="note" id="accEmail"></p>
     <p class="note" id="accStatus"></p>
+    <h3>Share with partner</h3>
+    <p class="note">They can see, add, edit and delete events.</p>
+    <div id="shList"></div>
+    <form class="share" id="shForm">
+      <input type="email" id="shEmail" placeholder="Their email" aria-label="Partner's email" autocomplete="off" autocapitalize="none" required>
+      <button class="btn btn-primary" id="shAdd" type="submit">Add</button>
+    </form>
+    <div class="err" id="shErr" role="status"></div>
     <div class="sheet-actions">
-      <button class="btn btn-primary" id="accClose" type="button">Close</button>
+      <button class="btn" id="accClose" type="button">Close</button>
       <button class="btn btn-danger" id="accOut" type="button">Sign out</button>
     </div>
   </div>
@@ -98,7 +106,7 @@
     <button class="link" id="gSkip" type="button">Not now, keep on this phone only</button>
   </div>
 </div>
-<script src="js/app.js?v=6"></script>
-<script type="module" src="js/cloud.js?v=6"></script>
+<script src="js/app.js?v=7"></script>
+<script type="module" src="js/cloud.js?v=7"></script>
 </body>
 </html>

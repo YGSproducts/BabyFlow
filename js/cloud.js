@@ -2,7 +2,7 @@
    The app works without this file; it then keeps events on this phone only. */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, collection, doc, query, where, getDocsFromServer, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, collection, doc, query, where, getDocsFromServer, setDoc, updateDoc, arrayUnion, arrayRemove, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 /* These values are public by design. The Security Rules protect the data. */
 const firebaseConfig = {
@@ -18,12 +18,12 @@ const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, brow
 const db = initializeFirestore(app, { localCache: persistentLocalCache() });
 
 const LINK = "babyflow_link", BACKUP = "babyflow_backup";
-let link = null, stop = null, mode = "signin";
+let link = null, stop = null, stopBaby = null, members = [], mode = "signin";
 
 /* ---------- Status dot + account window ---------- */
 function status(cls, text){ $("accountBtn").className = "icon-btn " + cls; $("accStatus").textContent = text; }
 $("accountBtn").addEventListener("click", () => {
-  if(link && auth.currentUser){ $("accEmail").textContent = auth.currentUser.email; $("accountDlg").showModal(); }
+  if(link && auth.currentUser){ $("accEmail").textContent = auth.currentUser.email; $("shErr").textContent = ""; $("shEmail").value = ""; drawMembers(); $("accountDlg").showModal(); }
   else { route(auth.currentUser); }
 });
 $("accClose").addEventListener("click", () => $("accountDlg").close());
@@ -33,6 +33,33 @@ $("accOut").addEventListener("click", async () => {
   $("accountDlg").close();
   unlink(); setJSON(KEY, []); setJSON(DIRTY, {}); setJSON(LINK, null); render();
   await signOut(auth);
+});
+
+/* ---------- Sharing: everyone in "members" sees and edits the same diary ---------- */
+function babyRef(){ return doc(collection(db, "babies"), link.baby); }
+function drawMembers(){
+  const me = auth.currentUser && auth.currentUser.email, box = $("shList");
+  box.textContent = "";
+  members.filter(m => m !== me).forEach(m => {
+    const row = document.createElement("div"), name = document.createElement("span"), del = document.createElement("button");
+    row.className = "member"; name.textContent = m; del.type = "button"; del.className = "link"; del.textContent = "Remove";
+    del.addEventListener("click", () => { if(confirm("Stop sharing the diary with " + m + "?")) share(() => updateDoc(babyRef(), { members: arrayRemove(m) }), ""); });
+    row.append(name, del); box.append(row);
+  });
+}
+async function share(job, done){
+  if(!navigator.onLine){ $("shErr").textContent = "No internet connection"; return; }
+  $("shAdd").disabled = true; $("shErr").textContent = "";
+  try { await job(); $("shErr").textContent = done; }
+  catch(e){ console.error(e); $("shErr").textContent = ERR[e.code] || "Something went wrong (" + (e.code || e.message) + ")"; }
+  $("shAdd").disabled = false;
+}
+$("shForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const mail = $("shEmail").value.trim().toLowerCase();
+  if(members.includes(mail)){ $("shErr").textContent = "This email is already in the diary"; return; }
+  share(async () => { await updateDoc(babyRef(), { members: arrayUnion(mail) }); $("shEmail").value = ""; },
+    "Added. Now ask them to open the app and create an account with this email");
 });
 
 /* ---------- Login screen ---------- */
@@ -127,10 +154,12 @@ onAuthStateChanged(auth, u => { if(!u){ unlink(); } route(u); });
 
 /* ---------- Sync ---------- */
 function events(){ return collection(db, "babies", link.baby, "events"); }
-function unlink(){ if(stop) stop(); stop = null; link = null; status("", ""); }
+function unlink(){ if(stop) stop(); if(stopBaby) stopBaby(); stop = stopBaby = null; members = []; link = null; status("", ""); }
 function subscribe(l){
   if(stop) stop();
-  link = l; status("", "Connecting…");
+  if(stopBaby) stopBaby();
+  link = l;
+  stopBaby = onSnapshot(babyRef(), d => { members = (d.exists() && d.data().members) || []; drawMembers(); }, e => console.error(e)); status("", "Connecting…");
   stop = onSnapshot(events(), { includeMetadataChanges: true }, snap => {
     if(snap.metadata.fromCache && snap.empty && load().length) return; /* offline and nothing cached: keep the phone's copy */
     const dirty = getJSON(DIRTY, {}), mine = {};

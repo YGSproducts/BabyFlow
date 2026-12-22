@@ -105,3 +105,10 @@ button.tl-gap{width:100%;color:var(--text);font-family:inherit;font-size:var(--f
 .tap-hint{font-size:var(--fs-caption);font-weight:800;margin-top:var(--space-1)}
 .tap-hint:empty,#dlgRange:empty{display:none}
 #dlgTitle:has(+ #dlgRange:not(:empty)){margin-bottom:var(--space-1)}
+/* Sharing */
+.sheet h3{margin:var(--space-5) 0 var(--space-1);font-size:var(--fs-body);font-weight:800}
+.share{display:flex;gap:var(--space-2);margin-bottom:var(--space-3)}
+.share input{flex:1;min-width:0;min-height:52px;font-family:inherit;font-size:16px;font-weight:700;color:var(--text);background:var(--surface-soft);border:0;border-radius:var(--radius-md);padding:0 var(--space-4)}
+.share .btn{padding:0 var(--space-5)}
+.member{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);font-weight:700}
+.member span{min-width:0;overflow-wrap:anywhere}
