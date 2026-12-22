@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between " };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between " };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -29,8 +29,10 @@ function commit(ev, id){
   if(getJSON(NIGHT, false)){ document.body.classList.add("night"); }
 })();
 /* ---------- Missing data: past these limits something was probably not logged ---------- */
-var HOUR = 3600000, MAX_AWAKE = 4*HOUR, MAX_FEED_GAP = 8*HOUR, MAX_NAP = 4*HOUR, MAX_NIGHT = 12*HOUR;
-function maxSleep(start){ var h = new Date(start).getHours(); return h >= 17 || h < 5 ? MAX_NIGHT : MAX_NAP; }
+var HOUR = 3600000, MAX_AWAKE = 4*HOUR, MAX_FEED_DAY = 5*HOUR, MAX_FEED_NIGHT = 8*HOUR, MAX_NAP = 4*HOUR, MAX_NIGHT = 12*HOUR;
+function evening(t){ var h = new Date(t).getHours(); return h >= 17 || h < 5; }
+function maxSleep(start){ return evening(start) ? MAX_NIGHT : MAX_NAP; }
+function maxFeedGap(start){ return evening(start) ? MAX_FEED_NIGHT : MAX_FEED_DAY; }
 /* A sleep nobody ended: he surely woke up, but we don't know when */
 function forgotWake(e, now){ return e.type === "sleep" && e.end === null && now - e.start > maxSleep(e.start); }
 function openSleep(ev, now){ return ev.filter(function(e){ return e.type === "sleep" && e.end === null && !forgotWake(e, now); })[0]; }
@@ -48,7 +50,7 @@ function render(){
   var last = done[done.length-1], lf = feeds[feeds.length-1];
   var lost = sleeps.filter(function(e){ return forgotWake(e, now) && (!last || e.start >= last.end); }).pop();
   var stale = !cur && (lost || (last && now - last.end > MAX_AWAKE));
-  var staleFeed = lf && now - lf.start > MAX_FEED_GAP;
+  var staleFeed = lf ? now - lf.start > maxFeedGap(lf.start) : sleeps.length > 0;
   var h = new Date().getHours();
   $("greet").textContent = h<12?"Good morning":h<17?"Good afternoon":h<21?"Good evening":"Good night";
   if(cur){ $("heroLabel").textContent=T.sleeping; $("heroBig").textContent=fmt(now-cur.start); $("heroSub").textContent=T.since+clock(cur.start); }
@@ -58,12 +60,12 @@ function render(){
   $("lastSleep").textContent = stale || (last && last.start === null) ? T.noInfo : last ? fmt(last.end-last.start) : "-";
   $("lastSleepSub").textContent = stale ? "" : !last ? "" : last.start === null ? T.until+clock(last.end) : clock(last.start)+" – "+clock(last.end);
   $("lastFeed").textContent = staleFeed ? T.noInfo : lf ? clock(lf.start) : "-";
-  $("lastFeedSub").textContent = staleFeed ? T.lastLogged+clock(lf.start) : lf ? fmt(now-lf.start)+T.ago : "";
+  $("lastFeedSub").textContent = staleFeed ? (lf ? T.lastLogged+clock(lf.start) : "") : lf ? fmt(now-lf.start)+T.ago : "";
   $("chipSleep").innerHTML = I.moon; $("chipFeed").innerHTML = I.bottle;
   /* "No data" can always be tapped to fill in what is missing */
   tapTo("heroCard", stale, function(){ if(lost){ openEdit(lost.id); } else { openAdd("sleep", {start:last.end, end:Date.now(), open:true}); } });
   tapTo("sleepCard", stale || (last && last.start === null), stale ? $("heroCard").onclick : function(){ openEdit(last.id); });
-  tapTo("feedCard", staleFeed, function(){ openAdd("feed", {start:lf.start, end:Date.now(), open:true}); });
+  tapTo("feedCard", staleFeed, function(){ openAdd("feed", lf ? {start:lf.start, end:Date.now(), open:true} : null); });
   setBtn("sleepBtn", cur?I.sun:I.moon, cur?T.wokeUp:T.fell);
   setBtn("feedBtn", I.bottle, T.fed);
   $("themeBtn").innerHTML = document.body.classList.contains("night") ? I.day : I.night;
@@ -89,7 +91,7 @@ $("feedBtn").addEventListener("click", function(){
 $("themeBtn").addEventListener("click", function(){ setJSON(NIGHT, document.body.classList.toggle("night")); render(); });
 setInterval(render, 30000);
 render();
-/* Stretches between two sleeps that are too long to be real */
+/* Stretches between two sleeps, or two feeds, that are too long to be real */
 function gaps(ev, now, from){
   var s = ev.filter(function(e){ return e.type === "sleep"; }), out = [];
   s.forEach(function(e, i){
@@ -98,6 +100,11 @@ function gaps(ev, now, from){
     if(next && next.start === null) return; /* that row already says the start was not logged */
     var to = next ? next.start : now;
     if(to - e.end > MAX_AWAKE && to >= from){ out.push({gap:true, start:e.end, end:to, open:!next}); }
+  });
+  var f = ev.filter(function(e){ return e.type === "feed"; });
+  f.forEach(function(e, i){
+    var to = f[i+1] ? f[i+1].start : now;
+    if(to - e.start > maxFeedGap(e.start) && to >= from){ out.push({gap:true, feed:true, start:e.start, end:to, open:!f[i+1]}); }
   });
   return out;
 }
@@ -118,7 +125,7 @@ function renderTimeline(){
   var newest = rows.filter(function(e){ return !e.gap; })[0];
   if(!rows.length){ box.innerHTML = '<div class="tl-empty">'+T.tlEmpty+'</div>'; return; }
   box.innerHTML = rows.map(function(e){
-    if(e.gap){ return '<button class="tl-row tl-gap" data-from="' + e.start + '" data-to="' + e.end + '"' + (e.open ? ' data-open="1"' : '') + '><div><div class="tl-time">' + T.noInfo + '</div><div class="tl-label">' + T.gap + ' ' + clock(e.start) + ' \u2013 ' + (e.open ? T.now : clock(e.end)) + '</div></div><div class="tl-dur">+ ' + T.tapAdd + '</div></button>'; }
+    if(e.gap){ return '<button class="tl-row tl-gap" data-from="' + e.start + '" data-to="' + e.end + '"' + (e.open ? ' data-open="1"' : '') + (e.feed ? ' data-feed="1"' : '') + '><div><div class="tl-time">' + T.noInfo + '</div><div class="tl-label">' + (e.feed ? T.gapFeed : T.gap) + ' ' + clock(e.start) + ' \u2013 ' + (e.open ? T.now : clock(e.end)) + '</div></div><div class="tl-dur">+ ' + T.tapAdd + '</div></button>'; }
     var lost = forgotWake(e, now);
     var unsure = e.start === null, isSleep = e.type === "sleep";
     var time = unsure ? T.wokeUp + " " + clock(e.end) : isSleep ? clock(e.start) + (e.end ? " \u2013 " + clock(e.end) : "") : clock(e.start);
@@ -218,7 +225,7 @@ function deleteDlg(){
 }
 $("fUnsure").addEventListener("change", syncType);
 $("timeline").addEventListener("click", function(e){
-  var g = e.target.closest(".tl-gap"); if(g){ openAdd("sleep", {start:+g.getAttribute("data-from"), end:+g.getAttribute("data-to"), open:g.hasAttribute("data-open")}); return; }
+  var g = e.target.closest(".tl-gap"); if(g){ openAdd(g.hasAttribute("data-feed") ? "feed" : "sleep", {start:+g.getAttribute("data-from"), end:+g.getAttribute("data-to"), open:g.hasAttribute("data-open")}); return; }
   var b = e.target.closest(".tl-edit"); if(b){ openEdit(b.getAttribute("data-id")); }
 });
 $("addPast").addEventListener("click", function(){ openAdd(); });
