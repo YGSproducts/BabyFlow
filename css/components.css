@@ -78,3 +78,30 @@ body.night .seg input:checked+span{background:var(--btn-sleep-bg);color:var(--bt
 .btn-primary{background:var(--btn-sleep-bg);color:var(--btn-sleep-text);box-shadow:var(--shadow-1)}
 .btn-danger{background:transparent;border:1.5px solid var(--c-rose);color:var(--text)}
 
+
+/* Login screen, account and sync */
+[hidden]{display:none!important}
+.header-btns{display:flex;gap:var(--space-2)}
+#accountBtn{position:relative}
+#accountBtn .dot{position:absolute;right:2px;bottom:2px;width:11px;height:11px;border-radius:50%;border:2px solid var(--surface);background:var(--text-soft)}
+#accountBtn.on .dot{background:#7FB69A}
+#accountBtn.warn .dot{background:var(--c-rose)}
+.gate{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;display:flex}
+.gate-in{width:100%;max-width:430px;margin:auto;padding:calc(env(safe-area-inset-top) + var(--space-6)) var(--space-5) calc(env(safe-area-inset-bottom) + var(--space-6));display:flex;flex-direction:column}
+.gate img{width:76px;margin:0 auto var(--space-3)}
+.gate h1{font-size:26px;font-weight:800;text-align:center;margin:0 0 var(--space-2)}
+.gate .note{text-align:center;margin-bottom:var(--space-5)}
+.gate .btn{width:100%}
+.gate .err{margin-top:var(--space-3);text-align:center}
+.gate .fld input{background:var(--surface)}
+.note{color:var(--text-soft);margin:0 0 var(--space-3);font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+.link{border:0;background:transparent;color:var(--text);font-family:inherit;font-size:15px;font-weight:700;min-height:44px}
+#gSkip{color:var(--text-soft)}
+.check{display:flex;align-items:center;gap:var(--space-3);min-height:44px;margin-bottom:var(--space-3);font-weight:700}
+.check input{width:24px;height:24px;flex:none;accent-color:var(--c-lavender)}
+.tl-gap{background:transparent;box-shadow:none;border:1.5px dashed var(--c-lilac)}
+button.tl-gap{width:100%;color:var(--text);font-family:inherit;font-size:var(--fs-body);text-align:start}
+.tappable{cursor:pointer}
+.tap-hint{font-size:var(--fs-caption);font-weight:800;margin-top:var(--space-1)}
+.tap-hint:empty,#dlgRange:empty{display:none}
+#dlgTitle:has(+ #dlgRange:not(:empty)){margin-bottom:var(--space-1)}

@@ -1,0 +1,167 @@
+/* BabyFlow cloud: login (Firebase Authentication) + sync (Firestore).
+   The app works without this file; it then keeps events on this phone only. */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, collection, doc, query, where, getDocsFromServer, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+/* These values are public by design. The Security Rules protect the data. */
+const firebaseConfig = {
+  apiKey: "AIzaSyBL9Y_BtfGAMcCAuHo2kTLUUbwdac8nor0",
+  authDomain: "ygsbabyflow.firebaseapp.com",
+  projectId: "ygsbabyflow",
+  storageBucket: "ygsbabyflow.firebasestorage.app",
+  messagingSenderId: "1034810549403",
+  appId: "1:1034810549403:web:fe23890bd72872afe1923e"
+};
+const app = initializeApp(firebaseConfig);
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+
+const LINK = "babyflow_link", BACKUP = "babyflow_backup";
+let link = null, stop = null, mode = "signin";
+
+/* ---------- Status dot + account window ---------- */
+function status(cls, text){ $("accountBtn").className = "icon-btn " + cls; $("accStatus").textContent = text; }
+$("accountBtn").addEventListener("click", () => {
+  if(link && auth.currentUser){ $("accEmail").textContent = auth.currentUser.email; $("accountDlg").showModal(); }
+  else { route(auth.currentUser); }
+});
+$("accClose").addEventListener("click", () => $("accountDlg").close());
+$("accOut").addEventListener("click", async () => {
+  const waiting = Object.keys(getJSON(DIRTY, {})).length;
+  if(waiting && !confirm(waiting + " change(s) are not in the cloud yet and will be lost. Sign out anyway?")) return;
+  $("accountDlg").close();
+  unlink(); setJSON(KEY, []); setJSON(DIRTY, {}); setJSON(LINK, null); render();
+  await signOut(auth);
+});
+
+/* ---------- Login screen ---------- */
+const SCREENS = {
+  signin: { title: "Welcome back", note: "Sign in to keep your diary safe and shared.", submit: "Sign in", alt: "New here? Create an account" },
+  signup: { title: "Create an account", note: "Choose a password of at least 6 characters.", submit: "Create account", alt: "Already have an account? Sign in" },
+  verify: { title: "Check your email", main: "I confirmed my email", alt: "Send the email again" },
+  baby:   { title: "Start your diary", note: "Sharing a diary someone else started? Ask them to add your email first, then try again.", main: "Start a new diary", alt: "Try again" }
+};
+function show(m, note){
+  mode = m; const s = SCREENS[m], form = m === "signin" || m === "signup";
+  $("gTitle").textContent = s.title; $("gNote").textContent = note || s.note;
+  $("gForm").hidden = !form; $("gMain").hidden = form; $("gForgot").hidden = m !== "signin";
+  $("gSubmit").textContent = s.submit || ""; $("gMain").textContent = s.main || ""; $("gAlt").textContent = s.alt;
+  $("gPass").autocomplete = m === "signup" ? "new-password" : "current-password";
+  $("gErr").textContent = ""; $("gate").hidden = false;
+}
+const ERR = {
+  "auth/invalid-credential": "Wrong email or password", "auth/wrong-password": "Wrong email or password", "auth/user-not-found": "Wrong email or password",
+  "auth/email-already-in-use": "This email already has an account. Sign in instead", "auth/invalid-email": "Check the email address",
+  "auth/weak-password": "Choose a longer password", "auth/password-does-not-meet-requirements": "Choose a stronger password",
+  "auth/too-many-requests": "Too many tries. Wait a few minutes", "auth/network-request-failed": "No internet connection", "unavailable": "No internet connection",
+  "permission-denied": "No permission. Check the Security Rules in Firebase"
+};
+async function run(fn){ /* one action at a time, with a readable error */
+  const btns = [$("gSubmit"), $("gMain"), $("gAlt"), $("gForgot")];
+  btns.forEach(b => b.disabled = true); $("gErr").textContent = "";
+  try { await fn(); } catch(e){ console.error(e); $("gErr").textContent = ERR[e.code] || "Something went wrong (" + (e.code || e.message) + ")"; }
+  btns.forEach(b => b.disabled = false);
+}
+$("gForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const mail = $("gEmail").value.trim(), pass = $("gPass").value;
+  run(async () => {
+    if(mode === "signup"){ const c = await createUserWithEmailAndPassword(auth, mail, pass); $("gPass").value = ""; await sendEmailVerification(c.user); }
+    else { await signInWithEmailAndPassword(auth, mail, pass); $("gPass").value = ""; }
+  });
+});
+$("gMain").addEventListener("click", () => run(async () => {
+  const u = auth.currentUser;
+  if(mode === "verify"){
+    await u.reload();
+    if(!auth.currentUser.emailVerified){ $("gErr").textContent = "Not confirmed yet. Open the link in the email first"; return; }
+    await auth.currentUser.getIdToken(true); /* new token that says "email verified" */
+    await findBaby(auth.currentUser);
+  } else {
+    const ref = doc(collection(db, "babies"));
+    await setDoc(ref, { members: [u.email], createdAt: serverTimestamp() });
+    connect(u, ref.id);
+  }
+}));
+$("gAlt").addEventListener("click", () => {
+  if(mode === "signin") show("signup");
+  else if(mode === "signup") show("signin");
+  else if(mode === "verify") run(async () => { await sendEmailVerification(auth.currentUser); $("gErr").textContent = "Sent. Check spam too"; });
+  else run(() => findBaby(auth.currentUser));
+});
+$("gForgot").addEventListener("click", () => run(async () => {
+  const mail = $("gEmail").value.trim();
+  if(!mail){ $("gErr").textContent = "Type your email first"; return; }
+  await sendPasswordResetEmail(auth, mail); $("gErr").textContent = "If this email has an account, a reset link was sent";
+}));
+$("gSkip").addEventListener("click", () => { $("gate").hidden = true; });
+
+/* ---------- Who is signed in, and which baby ---------- */
+async function route(u){
+  if(!u){ show("signin"); return; }
+  if(!u.emailVerified){ show("verify", "We sent a link to " + u.email + ". Open it, then come back here."); return; }
+  const saved = getJSON(LINK, null);
+  if(saved && saved.uid === u.uid){ $("gate").hidden = true; subscribe(saved); return; }
+  await run(() => findBaby(u));
+}
+async function findBaby(u){
+  let found;
+  try { found = await getDocsFromServer(query(collection(db, "babies"), where("members", "array-contains", u.email))); }
+  catch(e){ show("baby"); throw e; }
+  if(found.empty){ show("baby"); } else { connect(u, found.docs[0].id); }
+}
+/* First connection on this phone: offer to bring the events that are already here */
+function connect(u, babyId){
+  const ev = load(), dirty = {};
+  if(ev.length){
+    setJSON(BACKUP, ev);
+    if(confirm("Add the " + ev.length + " events saved on this phone to the shared diary?")){ ev.forEach(e => { dirty[e.id] = 1; }); }
+    else { setJSON(KEY, []); }
+  }
+  setJSON(DIRTY, dirty);
+  const l = { uid: u.uid, baby: babyId };
+  setJSON(LINK, l); $("gate").hidden = true; render(); subscribe(l);
+}
+onAuthStateChanged(auth, u => { if(!u){ unlink(); } route(u); });
+
+/* ---------- Sync ---------- */
+function events(){ return collection(db, "babies", link.baby, "events"); }
+function unlink(){ if(stop) stop(); stop = null; link = null; status("", ""); }
+function subscribe(l){
+  if(stop) stop();
+  link = l; status("", "Connecting…");
+  stop = onSnapshot(events(), { includeMetadataChanges: true }, snap => {
+    if(snap.metadata.fromCache && snap.empty && load().length) return; /* offline and nothing cached: keep the phone's copy */
+    const dirty = getJSON(DIRTY, {}), mine = {};
+    load().forEach(e => { mine[e.id] = e; });
+    const next = [];
+    snap.forEach(d => { if(!dirty[d.id]){ const v = d.data(); next.push({ id: d.id, type: v.type, start: v.start, end: v.end }); } });
+    Object.keys(dirty).forEach(id => { if(mine[id]) next.push(mine[id]); });
+    save(next); render(); report(snap.metadata.fromCache);
+  }, e => { console.error(e); status("warn", ERR[e.code] || "Sync stopped (" + e.code + ")"); });
+  push();
+}
+let offline = true;
+function report(fromCache){
+  if(fromCache !== undefined) offline = fromCache;
+  const n = Object.keys(getJSON(DIRTY, {})).length;
+  if(offline) status("", "Offline. Changes are kept on this phone and will sync later");
+  else if(n) status("", "Syncing…");
+  else status("on", "Everything is synced");
+}
+/* Send every waiting change; forget it only once the server confirmed */
+function push(){
+  if(!link) return;
+  const ev = load(), target = link;
+  Object.keys(getJSON(DIRTY, {})).forEach(id => {
+    const e = ev.find(x => x.id === id), sent = JSON.stringify(e), ref = doc(events(), id);
+    const job = e ? setDoc(ref, { type: e.type, start: e.start, end: e.end }) : deleteDoc(ref);
+    job.then(() => {
+      if(link !== target) return;
+      if(JSON.stringify(load().find(x => x.id === id)) !== sent) return; /* changed again meanwhile */
+      const d = getJSON(DIRTY, {}); delete d[id]; setJSON(DIRTY, d); report();
+    }).catch(err => { console.error(err); if(link === target) status("warn", ERR[err.code] || "Could not save to the cloud (" + err.code + ")"); });
+  });
+}
+window.babyflowCloud = { push };

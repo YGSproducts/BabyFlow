@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete" };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between " };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -7,9 +7,33 @@ var I = {
   night:'<svg viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 1 1 10 4a6.6 6.6 0 0 0 10 10.5z"/></svg>',
   day:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>'
 };
-var KEY = "babyflow_events", mem = [];
-function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return mem; } }
-function save(ev){ mem = ev; try { localStorage.setItem(KEY, JSON.stringify(ev)); } catch(e){} }
+/* ---------- Storage: the phone keeps a copy, js/cloud.js syncs it ---------- */
+var KEY = "babyflow_events", DIRTY = "babyflow_dirty", NIGHT = "babyflow_night", mem = {};
+function getJSON(k, dflt){ try { var v = localStorage.getItem(k); return v === null ? dflt : JSON.parse(v); } catch(e){ return k in mem ? mem[k] : dflt; } }
+function setJSON(k, v){ mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+function when(e){ return e.start === null ? e.end : e.start; } /* start is null when nobody knows when he fell asleep */
+function load(){ return getJSON(KEY, []); }
+function save(ev){ ev.sort(function(a,b){ return when(a) - when(b); }); setJSON(KEY, ev); }
+/* Save a change made on this phone, and mark that event as waiting for the cloud */
+function commit(ev, id){
+  save(ev);
+  var d = getJSON(DIRTY, {}); d[id] = 1; setJSON(DIRTY, d);
+  render();
+  if(window.babyflowCloud){ window.babyflowCloud.push(); }
+}
+(function(){ /* events from the first version have no id yet */
+  var ev = load(), changed = false;
+  ev.forEach(function(e){ if(!e.id){ e.id = newId(); changed = true; } });
+  if(changed){ save(ev); }
+  if(getJSON(NIGHT, false)){ document.body.classList.add("night"); }
+})();
+/* ---------- Missing data: past these limits something was probably not logged ---------- */
+var HOUR = 3600000, MAX_AWAKE = 4*HOUR, MAX_FEED_GAP = 8*HOUR, MAX_NAP = 4*HOUR, MAX_NIGHT = 12*HOUR;
+function maxSleep(start){ var h = new Date(start).getHours(); return h >= 17 || h < 5 ? MAX_NIGHT : MAX_NAP; }
+/* A sleep nobody ended: he surely woke up, but we don't know when */
+function forgotWake(e, now){ return e.type === "sleep" && e.end === null && now - e.start > maxSleep(e.start); }
+function openSleep(ev, now){ return ev.filter(function(e){ return e.type === "sleep" && e.end === null && !forgotWake(e, now); })[0]; }
 function fmt(ms){ var m = Math.floor(ms/60000); if(m<1) return T.under; if(m<60) return m+T.min; return Math.floor(m/60)+T.hr+(m%60)+T.min; }
 function clock(ms){ return new Date(ms).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); }
 function $(id){ return document.getElementById(id); }
@@ -18,122 +42,177 @@ function render(){
   var ev = load(), now = Date.now();
   var sleeps = ev.filter(function(e){return e.type==="sleep";});
   var feeds = ev.filter(function(e){return e.type==="feed";});
-  var cur = sleeps.filter(function(e){return e.end===null;})[0];
+  var cur = openSleep(ev, now);
   var done = sleeps.filter(function(e){return e.end!==null;});
+  done.sort(function(a,b){ return a.end - b.end; });
   var last = done[done.length-1], lf = feeds[feeds.length-1];
+  var lost = sleeps.filter(function(e){ return forgotWake(e, now) && (!last || e.start >= last.end); }).pop();
+  var stale = !cur && (lost || (last && now - last.end > MAX_AWAKE));
+  var staleFeed = lf && now - lf.start > MAX_FEED_GAP;
   var h = new Date().getHours();
   $("greet").textContent = h<12?"Good morning":h<17?"Good afternoon":h<21?"Good evening":"Good night";
   if(cur){ $("heroLabel").textContent=T.sleeping; $("heroBig").textContent=fmt(now-cur.start); $("heroSub").textContent=T.since+clock(cur.start); }
+  else if(stale){ $("heroLabel").textContent=T.awake; $("heroBig").textContent=T.noInfo; $("heroSub").textContent=T.lastLogged+(lost ? T.fell.toLowerCase()+" "+clock(lost.start) : T.wokeUp.toLowerCase()+" "+clock(last.end)); }
   else if(last){ $("heroLabel").textContent=T.awake; $("heroBig").textContent=fmt(now-last.end); $("heroSub").textContent=T.woke+clock(last.end); }
   else { $("heroLabel").textContent=T.awake; $("heroBig").textContent="-"; $("heroSub").textContent=T.noData; }
-  $("lastSleep").textContent = last ? fmt(last.end-last.start) : "-";
-  $("lastSleepSub").textContent = last ? clock(last.start)+" – "+clock(last.end) : "";
-  $("lastFeed").textContent = lf ? clock(lf.start) : "-";
-  $("lastFeedSub").textContent = lf ? fmt(now-lf.start)+T.ago : "";
+  $("lastSleep").textContent = stale || (last && last.start === null) ? T.noInfo : last ? fmt(last.end-last.start) : "-";
+  $("lastSleepSub").textContent = stale ? "" : !last ? "" : last.start === null ? T.until+clock(last.end) : clock(last.start)+" – "+clock(last.end);
+  $("lastFeed").textContent = staleFeed ? T.noInfo : lf ? clock(lf.start) : "-";
+  $("lastFeedSub").textContent = staleFeed ? T.lastLogged+clock(lf.start) : lf ? fmt(now-lf.start)+T.ago : "";
   $("chipSleep").innerHTML = I.moon; $("chipFeed").innerHTML = I.bottle;
+  /* "No data" can always be tapped to fill in what is missing */
+  tapTo("heroCard", stale, function(){ if(lost){ openEdit(lost.id); } else { openAdd("sleep", {start:last.end, end:Date.now(), open:true}); } });
+  tapTo("sleepCard", stale || (last && last.start === null), stale ? $("heroCard").onclick : function(){ openEdit(last.id); });
+  tapTo("feedCard", staleFeed, function(){ openAdd("feed", {start:lf.start, end:Date.now(), open:true}); });
   setBtn("sleepBtn", cur?I.sun:I.moon, cur?T.wokeUp:T.fell);
   setBtn("feedBtn", I.bottle, T.fed);
   $("themeBtn").innerHTML = document.body.classList.contains("night") ? I.day : I.night;
   renderTimeline();
 }
 $("sleepBtn").addEventListener("click", function(){
-  var ev = load(), open = ev.filter(function(e){return e.type==="sleep"&&e.end===null;})[0];
-  if(open){ open.end = Date.now(); } else { ev.push({type:"sleep",start:Date.now(),end:null}); }
-  save(ev); render();
+  var ev = load(), open = openSleep(ev, Date.now());
+  if(open){ open.end = Date.now(); } else { open = {id:newId(),type:"sleep",start:Date.now(),end:null}; ev.push(open); }
+  commit(ev, open.id);
 });
 $("feedBtn").addEventListener("click", function(){
-  var ev = load(), n = Date.now(); ev.push({type:"feed",start:n,end:n}); save(ev); render();
+  var ev = load(), n = Date.now(); var e = {id:newId(),type:"feed",start:n,end:n}; ev.push(e); commit(ev, e.id);
 });
-$("themeBtn").addEventListener("click", function(){ document.body.classList.toggle("night"); render(); });
+$("themeBtn").addEventListener("click", function(){ setJSON(NIGHT, document.body.classList.toggle("night")); render(); });
 setInterval(render, 30000);
 render();
+/* Stretches between two sleeps that are too long to be real */
+function gaps(ev, now, from){
+  var s = ev.filter(function(e){ return e.type === "sleep"; }), out = [];
+  s.forEach(function(e, i){
+    if(e.end === null) return;
+    var next = s.slice(i+1).filter(function(x){ return when(x) > e.end; })[0];
+    if(next && next.start === null) return; /* that row already says the start was not logged */
+    var to = next ? next.start : now;
+    if(to - e.end > MAX_AWAKE && to >= from){ out.push({gap:true, start:e.end, end:to, open:!next}); }
+  });
+  return out;
+}
+function tapTo(id, on, fn){
+  var el = $(id), hint = el.querySelector(".tap-hint");
+  el.classList.toggle("tappable", !!on); el.onclick = on ? fn : null;
+  if(on){ el.setAttribute("role","button"); } else { el.removeAttribute("role"); }
+  hint.textContent = on ? "+ " + T.tapAdd : "";
+}
 function renderTimeline(){
   var ev = load(), now = Date.now();
   var d = new Date(); d.setHours(0,0,0,0);
-  var today = ev.map(function(e,i){ return {e:e, i:i}; })
-                .filter(function(x){ return x.e.start >= d.getTime(); })
-                .sort(function(a,b){ return b.e.start - a.e.start; });
+  var today = ev.filter(function(e){ return e.end === null ? !forgotWake(e, now) || now - e.start < 24*HOUR : e.end >= d.getTime(); }) /* includes a night that began yesterday */
+
   var box = $("timeline");
   $("tlCount").textContent = today.length ? "\u00b7 " + today.length : "";
-  if(!today.length){ box.innerHTML = '<div class="tl-empty">'+T.tlEmpty+'</div>'; return; }
-  box.innerHTML = today.map(function(x,n){
-    var e = x.e, isSleep = e.type === "sleep";
-    var time = isSleep ? clock(e.start) + (e.end ? " \u2013 " + clock(e.end) : "") : clock(e.start);
-    var dur = isSleep ? fmt((e.end || now) - e.start) + (e.end ? "" : " \u2026") : "";
-    return '<div class="tl-row' + (n === 0 ? ' latest' : '') + '">' +
+  var rows = today.concat(gaps(ev, now, d.getTime())).sort(function(a,b){ return (b.gap ? b.end : when(b)) - (a.gap ? a.end : when(a)); });
+  var newest = rows.filter(function(e){ return !e.gap; })[0];
+  if(!rows.length){ box.innerHTML = '<div class="tl-empty">'+T.tlEmpty+'</div>'; return; }
+  box.innerHTML = rows.map(function(e){
+    if(e.gap){ return '<button class="tl-row tl-gap" data-from="' + e.start + '" data-to="' + e.end + '"' + (e.open ? ' data-open="1"' : '') + '><div><div class="tl-time">' + T.noInfo + '</div><div class="tl-label">' + T.gap + ' ' + clock(e.start) + ' \u2013 ' + (e.open ? T.now : clock(e.end)) + '</div></div><div class="tl-dur">+ ' + T.tapAdd + '</div></button>'; }
+    var lost = forgotWake(e, now);
+    var unsure = e.start === null, isSleep = e.type === "sleep";
+    var time = unsure ? T.wokeUp + " " + clock(e.end) : isSleep ? clock(e.start) + (e.end ? " \u2013 " + clock(e.end) : "") : clock(e.start);
+    var dur = isSleep && !unsure && !lost ? fmt((e.end || now) - e.start) + (e.end ? "" : " \u2026") : "";
+    return '<div class="tl-row' + (e === newest ? ' latest' : '') + '">' +
       '<div class="tl-ico">' + (isSleep ? I.moon : I.bottle) + '</div>' +
-      '<div><div class="tl-time">' + time + '</div><div class="tl-label">' + (isSleep ? T.sleepLbl : T.feedLbl) + '</div></div>' +
+      '<div><div class="tl-time">' + time + '</div><div class="tl-label">' + (unsure ? T.unsureHint : lost ? T.noWake : isSleep ? T.sleepLbl : T.feedLbl) + '</div></div>' +
       '<div class="tl-dur">' + dur + '</div>' +
-      '<button class="tl-edit" data-i="' + x.i + '" aria-label="Edit">' + I.edit + '</button></div>';
+      '<button class="tl-edit" data-id="' + e.id + '" aria-label="Edit">' + I.edit + '</button></div>';
   }).join("");
 }
 
 /* ---------- Edit / add / delete ---------- */
-var editIdx = null, delArmed = false;
+var gap = null, editId = null, delArmed = false, DAY = 86400000;
+function byId(ev, id){ return ev.filter(function(e){ return e.id === id; })[0]; }
 function pad(n){ return (n < 10 ? "0" : "") + n; }
 function toTime(ms){ var d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
-function withTime(baseMs, hhmm){ var p = hhmm.split(":"), d = new Date(baseMs); d.setHours(+p[0], +p[1], 0, 0); return d.getTime(); }
+function withTime(baseMs, hhmm, dayShift){ var p = hhmm.split(":"), d = new Date(baseMs); d.setDate(d.getDate() + (dayShift || 0)); d.setHours(+p[0], +p[1], 0, 0); return d.getTime(); }
+/* New event: the last time the clock showed hh:mm (before the end of the gap, if filling one) */
+function lastTime(hhmm){ var max = gap ? gap.end : Date.now(), t = withTime(max, hhmm); return t > max ? withTime(t, hhmm, -1) : t; }
+/* Existing event: the hh:mm closest to the time it had before */
+function nearTime(hhmm, old){
+  if(toTime(old) === hhmm){ return old; }
+  return [-1,0,1].map(function(s){ return withTime(old, hhmm, s); })
+    .sort(function(a,b){ return Math.abs(a-old) - Math.abs(b-old); })[0];
+}
 function chosenType(){ return document.querySelector('input[name="etype"]:checked').value; }
 function syncType(){
-  var sleep = chosenType() === "sleep";
+  var sleep = chosenType() === "sleep", unsure = sleep && $("fUnsure").checked;
   $("endRow").style.display = sleep ? "block" : "none";
+  $("unsureRow").style.display = sleep ? "flex" : "none";
+  $("startRow").style.display = unsure ? "none" : "block";
+  $("endHint").style.display = unsure ? "none" : "block";
   $("lblStart").textContent = sleep ? T.fellLbl : T.timeLbl;
 }
 function resetDlg(){ $("dlgErr").textContent = ""; delArmed = false; $("dlgDelete").textContent = T.del; }
-function openEdit(i){
-  var e = load()[i]; if(!e) return;
-  editIdx = i; resetDlg();
+function openEdit(id){
+  var e = byId(load(), id); if(!e) return;
+  editId = id; gap = null; resetDlg(); $("dlgRange").textContent = "";
   $("dlgTitle").textContent = T.editTitle;
   $("typeRow").style.display = "none";
   document.querySelector('input[name="etype"][value="' + e.type + '"]').checked = true;
-  $("fStart").value = toTime(e.start);
-  $("fEnd").value = e.type === "sleep" && e.end ? toTime(e.end) : "";
+  $("fUnsure").checked = e.start === null;
+  $("fStart").value = e.start === null ? "" : toTime(e.start);
+  $("fEnd").value = e.type === "sleep" && e.end !== null ? toTime(e.end) : "";
   $("dlgDelete").style.display = "block";
   syncType(); $("editDlg").showModal();
 }
-function openAdd(){
-  editIdx = null; resetDlg();
-  $("dlgTitle").textContent = T.addTitle;
+function rangeText(g){ return clock(g.start) + " \u2013 " + (g.open ? T.now : clock(g.end)); }
+/* g = the stretch with no data that is being filled in (optional) */
+function openAdd(type, g){
+  editId = null; gap = g || null; resetDlg();
+  $("dlgTitle").textContent = gap ? T.addGap : T.addTitle;
+  $("dlgRange").textContent = gap ? T.between + rangeText(gap) : "";
   $("typeRow").style.display = "grid";
-  document.querySelector('input[name="etype"][value="feed"]').checked = true;
-  $("fStart").value = toTime(Date.now()); $("fEnd").value = "";
+  document.querySelector('input[name="etype"][value="' + (type || "feed") + '"]').checked = true;
+  $("fUnsure").checked = false;
+  $("fStart").value = gap ? "" : toTime(Date.now()); $("fEnd").value = "";
   $("dlgDelete").style.display = "none";
   syncType(); $("editDlg").showModal();
 }
 function saveDlg(){
   var ev = load(), now = Date.now(), type = chosenType(), err = $("dlgErr");
-  if(!$("fStart").value){ err.textContent = T.errTime; return; }
-  var start = withTime(editIdx === null ? now : ev[editIdx].start, $("fStart").value);
-  if(start > now){
-    if(editIdx === null){ start -= 86400000; } else { err.textContent = T.errFuture; return; }
-  }
-  var end = start;
-  if(type === "sleep"){
-    if(!$("fEnd").value){
-      end = null;
-      var other = ev.some(function(e, i){ return i !== editIdx && e.type === "sleep" && e.end === null; });
-      if(other){ err.textContent = T.errOpen; return; }
-    } else {
-      end = withTime(start, $("fEnd").value);
-      if(end <= start){ end += 86400000; }
-      if(end > now){ err.textContent = T.errFuture; return; }
-      if(end - start > 12*3600000){ err.textContent = T.errLong; return; }
+  var old = editId === null ? null : byId(ev, editId);
+  if(editId !== null && !old){ $("editDlg").close(); render(); return; } /* deleted meanwhile on another phone */
+  var sleep = type === "sleep", unsure = sleep && $("fUnsure").checked;
+  var fs = $("fStart").value, fe = $("fEnd").value, start, end;
+  if(!unsure && !fs){ err.textContent = T.errTime; return; }
+  if(unsure && !fe){ err.textContent = T.errWake; return; }
+  if(sleep && fe){
+    /* Start from the wake-up time, then go back to when he fell asleep */
+    end = old && old.end !== null ? nearTime(fe, old.end) : lastTime(fe);
+    if(unsure){ start = null; }
+    else {
+      start = old && old.start !== null && toTime(old.start) === fs ? old.start : withTime(end, fs);
+      if(start >= end){ start = withTime(end, fs, -1); }
+      if(end - start > DAY){ start = withTime(end, fs); if(start >= end){ start = withTime(end, fs, -1); } }
     }
+  } else {
+    start = old ? nearTime(fs, when(old)) : lastTime(fs);
+    end = sleep ? null : start;
+    if(sleep && ev.some(function(e){ return e.id !== editId && e.type === "sleep" && e.end === null && !forgotWake(e, now); })){ err.textContent = T.errOpen; return; }
   }
-  var item = {type: type, start: start, end: end};
-  if(editIdx === null){ ev.push(item); } else { ev[editIdx] = item; }
-  ev.sort(function(a,b){ return a.start - b.start; });
-  save(ev); $("editDlg").close(); render();
+  if(gap && (when({start:start, end:end}) < gap.start - gap.start % 60000 || (end === null && !gap.open))){
+    err.textContent = end === null ? T.errWake : T.errRange + rangeText(gap); return;
+  }
+  if((end === null ? start : end) > now){ err.textContent = T.errFuture; return; }
+  if(sleep && start !== null && end !== null && end - start > 12*3600000){ err.textContent = T.errLong; return; }
+  var item = {id: old ? old.id : newId(), type: type, start: start, end: end};
+  if(old){ ev[ev.indexOf(old)] = item; } else { ev.push(item); }
+  $("editDlg").close(); commit(ev, item.id);
 }
 function deleteDlg(){
   if(!delArmed){ delArmed = true; $("dlgDelete").textContent = T.confirmDel; return; }
-  var ev = load(); ev.splice(editIdx, 1);
-  save(ev); $("editDlg").close(); render();
+  var id = editId, ev = load().filter(function(e){ return e.id !== id; });
+  $("editDlg").close(); commit(ev, id);
 }
+$("fUnsure").addEventListener("change", syncType);
 $("timeline").addEventListener("click", function(e){
-  var b = e.target.closest(".tl-edit"); if(b){ openEdit(+b.getAttribute("data-i")); }
+  var g = e.target.closest(".tl-gap"); if(g){ openAdd("sleep", {start:+g.getAttribute("data-from"), end:+g.getAttribute("data-to"), open:g.hasAttribute("data-open")}); return; }
+  var b = e.target.closest(".tl-edit"); if(b){ openEdit(b.getAttribute("data-id")); }
 });
-$("addPast").addEventListener("click", openAdd);
+$("addPast").addEventListener("click", function(){ openAdd(); });
 $("dlgSave").addEventListener("click", saveDlg);
 $("dlgDelete").addEventListener("click", deleteDlg);
 $("dlgCancel").addEventListener("click", function(){ $("editDlg").close(); });
