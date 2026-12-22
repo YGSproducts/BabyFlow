@@ -8,7 +8,7 @@ var I = {
   day:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>'
 };
 /* ---------- Storage: the phone keeps a copy, js/cloud.js syncs it ---------- */
-var KEY = "babyflow_events", DIRTY = "babyflow_dirty", NIGHT = "babyflow_night", mem = {};
+var KEY = "babyflow_events", DIRTY = "babyflow_dirty", THEME = "babyflow_theme", mem = {};
 function getJSON(k, dflt){ try { var v = localStorage.getItem(k); return v === null ? dflt : JSON.parse(v); } catch(e){ return k in mem ? mem[k] : dflt; } }
 function setJSON(k, v){ mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
@@ -26,8 +26,17 @@ function commit(ev, id){
   var ev = load(), changed = false;
   ev.forEach(function(e){ if(!e.id){ e.id = newId(); changed = true; } });
   if(changed){ save(ev); }
-  if(getJSON(NIGHT, false)){ document.body.classList.add("night"); }
 })();
+/* ---------- Light by day, dark in the evening and at night ---------- */
+var DAY_FROM = 6, DARK_FROM = 17;
+function isDark(h){ return h >= DARK_FROM || h < DAY_FROM; }
+function nextSwitch(){ var d = new Date(), h = d.getHours(); if(h >= DARK_FROM){ d.setDate(d.getDate() + 1); } d.setHours(isDark(h) ? DAY_FROM : DARK_FROM, 0, 0, 0); return d.getTime(); }
+function applyTheme(){
+  var own = getJSON(THEME, null); /* a choice made with the button holds until the next switch */
+  var dark = own && Date.now() < own.until ? own.dark : isDark(new Date().getHours());
+  document.body.classList.toggle("night", dark);
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#1F1A26" : "#FAF5F3";
+}
 /* ---------- Missing data: past these limits something was probably not logged ---------- */
 var HOUR = 3600000, MAX_AWAKE = 4*HOUR, MAX_FEED_DAY = 5*HOUR, MAX_FEED_NIGHT = 8*HOUR, MAX_NAP = 4*HOUR, MAX_NIGHT = 12*HOUR;
 function evening(t){ var h = new Date(t).getHours(); return h >= 17 || h < 5; }
@@ -52,7 +61,8 @@ function render(){
   var stale = !cur && (lost || (last && now - last.end > MAX_AWAKE));
   var staleFeed = lf ? now - lf.start > maxFeedGap(lf.start) : sleeps.length > 0;
   var h = new Date().getHours();
-  $("greet").textContent = h<12?"Good morning":h<17?"Good afternoon":h<21?"Good evening":"Good night";
+  applyTheme();
+  $("greet").textContent = h<DAY_FROM?"Good night":h<12?"Good morning":h<DARK_FROM?"Good afternoon":h<21?"Good evening":"Good night";
   if(cur){ $("heroLabel").textContent=T.sleeping; $("heroBig").textContent=fmt(now-cur.start); $("heroSub").textContent=T.since+clock(cur.start); }
   else if(stale){ $("heroLabel").textContent=T.awake; $("heroBig").textContent=T.noInfo; $("heroSub").textContent=T.lastLogged+(lost ? T.fell.toLowerCase()+" "+clock(lost.start) : T.wokeUp.toLowerCase()+" "+clock(last.end)); }
   else if(last){ $("heroLabel").textContent=T.awake; $("heroBig").textContent=fmt(now-last.end); $("heroSub").textContent=T.woke+clock(last.end); }
@@ -88,8 +98,9 @@ $("sleepBtn").addEventListener("click", function(){
 $("feedBtn").addEventListener("click", function(){
   var ev = load(), n = Date.now(); var e = {id:newId(),type:"feed",start:n,end:n}; ev.push(e); commit(ev, e.id);
 });
-$("themeBtn").addEventListener("click", function(){ setJSON(NIGHT, document.body.classList.toggle("night")); render(); });
+$("themeBtn").addEventListener("click", function(){ setJSON(THEME, {dark: !document.body.classList.contains("night"), until: nextSwitch()}); render(); });
 setInterval(render, 30000);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden){ render(); } }); /* refresh when coming back to the app */
 render();
 /* Stretches between two sleeps, or two feeds, that are too long to be real */
 function gaps(ev, now, from){
