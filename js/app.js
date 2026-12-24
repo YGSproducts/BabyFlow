@@ -131,7 +131,6 @@ function renderTimeline(){
   var today = ev.filter(function(e){ return e.end === null ? !forgotWake(e, now) || now - e.start < 24*HOUR : e.end >= d.getTime(); }) /* includes a night that began yesterday */
 
   var box = $("timeline");
-  $("tlCount").textContent = today.length ? "\u00b7 " + today.length : "";
   var rows = today.concat(gaps(ev, now, d.getTime())).sort(function(a,b){ return (b.gap ? b.end : when(b)) - (a.gap ? a.end : when(a)); });
   var newest = rows.filter(function(e){ return !e.gap; })[0];
   if(!rows.length){ box.innerHTML = '<div class="tl-empty">'+T.tlEmpty+'</div>'; return; }
