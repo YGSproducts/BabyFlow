@@ -134,7 +134,6 @@ function renderTimeline(){
   var ev = load(), now = Date.now();
   var from = dayStart(dayOff), to = dayOff === 0 ? Infinity : dayStart(dayOff - 1);
   $("tlTitle").textContent = dayOff === 0 ? T.tlToday : dayOff === 1 ? T.tlYesterday : T.tlDay + dayName(dayOff);
-  $("dayLbl").textContent = dayName(dayOff);
   $("dayPrev").disabled = dayOff >= MAX_BACK; $("dayNext").disabled = dayOff === 0;
   var today = dayOff === 0
     ? ev.filter(function(e){ return e.end === null ? !forgotWake(e, now) || now - e.start < 24*HOUR : e.end >= from; }) /* includes a night that began yesterday */
@@ -281,8 +280,8 @@ $("addPast").addEventListener("click", function(){
   if(dayOff === 0){ openAdd(); return; }
   openAdd(null, {start: dayStart(dayOff), end: dayStart(dayOff - 1) - 60000, day: dayName(dayOff)}); /* add into the day on screen */
 });
-$("dayPrev").addEventListener("click", function(){ if(dayOff < MAX_BACK){ dayOff++; renderTimeline(); } });
-$("dayNext").addEventListener("click", function(){ if(dayOff > 0){ dayOff--; renderTimeline(); } });
+$("dayPrev").addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); if(dayOff < MAX_BACK){ dayOff++; renderTimeline(); } }); /* in the header: change day, don't fold it */
+$("dayNext").addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); if(dayOff > 0){ dayOff--; renderTimeline(); } });
 $("dlgSave").addEventListener("click", saveDlg);
 $("dlgDelete").addEventListener("click", deleteDlg);
 $("dlgCancel").addEventListener("click", function(){ $("editDlg").close(); });

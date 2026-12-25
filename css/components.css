@@ -126,7 +126,9 @@ body.night .toast-act{background:var(--c-deep);color:#FAF5F3}
 button{transition:transform .12s}
 button:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.action.pop,.action.pop::after{animation:none}button:active{transform:none}}
-.day-nav{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:var(--radius-md);padding:var(--space-1);box-shadow:var(--shadow-1);margin-bottom:var(--space-3)}
-.day-lbl{font-weight:800;font-size:var(--fs-body)}
-.day-btn{width:44px;height:44px;border:0;border-radius:50%;background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:26px;font-weight:700;line-height:1;display:grid;place-items:center}
+.day-btn{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:22px;font-weight:700;line-height:1;display:none;place-items:center;padding:0}
 .day-btn:disabled{opacity:.3}
+.timeline summary{gap:var(--space-2)}
+.tl-title{flex:1}
+.timeline[open] .day-btn{display:grid}
+.timeline[open] .tl-title{text-align:center}
