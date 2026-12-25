@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/tokens.css?v=11">
-<link rel="stylesheet" href="css/components.css?v=21">
+<link rel="stylesheet" href="css/components.css?v=22">
 </head>
 <body>
 <div class="screen">
@@ -37,6 +37,8 @@
   <section class="hero" id="heroCard" aria-live="polite">
     <div class="label" id="heroLabel"></div>
     <div class="big" id="heroBig">-</div>
+    <div class="state" id="heroState"></div>
+    <div class="sub" id="heroNext"></div>
     <div class="sub" id="heroSub"></div>
     <div class="tap-hint"></div>
     <svg class="waves" viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C60 8 120 8 200 32s150 22 200-6v38H0z" fill="var(--wave-1)" opacity=".28"/><path d="M0 46C70 24 140 30 210 46s130 8 190-8v26H0z" fill="var(--wave-2)" opacity=".55"/></svg>
@@ -73,6 +75,7 @@
     <h2>Account</h2>
     <p class="note" id="accEmail"></p>
     <p class="note" id="accStatus"></p>
+    <button class="btn" id="accBirth" type="button">Baby’s birth date</button>
     <h3>Share with partner</h3>
     <p class="note">They can see, add, edit and delete events.</p>
     <div id="shList"></div>
@@ -85,6 +88,18 @@
     <div class="sheet-actions">
       <button class="btn" id="accClose" type="button">Close</button>
       <button class="btn btn-danger" id="accOut" type="button">Sign out</button>
+    </div>
+  </div>
+</dialog>
+<dialog class="sheet-dlg" id="birthDlg">
+  <div class="sheet">
+    <h2>Baby’s birth date</h2>
+    <p class="note">Used to estimate when the next sleep may be. It is a general guide by age. Your baby’s own signs come first.</p>
+    <div class="fld"><label for="birthDate">Birth date</label><input type="date" id="birthDate"></div>
+    <div class="err" id="birthErr" role="alert"></div>
+    <div class="sheet-actions pair">
+      <button class="btn" id="birthCancel" type="button">Cancel</button>
+      <button class="btn btn-primary" id="birthSave" type="button">Save</button>
     </div>
   </div>
 </dialog>
@@ -106,7 +121,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button class="toast-act" id="toastAct" type="button"></button></div>
-<script src="js/app.js?v=20"></script>
-<script type="module" src="js/cloud.js?v=17"></script>
+<script src="js/app.js?v=21"></script>
+<script type="module" src="js/cloud.js?v=18"></script>
 </body>
 </html>

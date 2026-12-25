@@ -31,7 +31,7 @@ $("accOut").addEventListener("click", async () => {
   const waiting = Object.keys(getJSON(DIRTY, {})).length;
   if(waiting && !confirm(waiting + " change(s) are not in the cloud yet and will be lost. Sign out anyway?")) return;
   $("accountDlg").close();
-  unlink(); setJSON(KEY, []); setJSON(DIRTY, {}); setJSON(LINK, null); render();
+  unlink(); setJSON(KEY, []); setJSON(DIRTY, {}); setJSON(LINK, null); setJSON(BIRTH, null); render();
   await signOut(auth);
 });
 
@@ -170,7 +170,13 @@ function subscribe(l){
   if(stop) stop();
   if(stopBaby) stopBaby();
   link = l;
-  stopBaby = onSnapshot(babyRef(), d => { members = (d.exists() && d.data().members) || []; drawMembers(); }, e => console.error(e)); status("", "Connecting…");
+  let birthSent = false;
+  stopBaby = onSnapshot(babyRef(), d => {
+    const v = d.exists() ? d.data() : {};
+    members = v.members || []; drawMembers();
+    if(v.birth){ if(v.birth !== getJSON(BIRTH, null)){ setJSON(BIRTH, v.birth); render(); } }
+    else if(d.exists() && !d.metadata.fromCache && getJSON(BIRTH, null) && !birthSent){ birthSent = true; pushBirth(); } /* saved on this phone before signing in */
+  }, e => console.error(e)); status("", "Connecting…");
   stop = onSnapshot(events(), { includeMetadataChanges: true }, snap => {
     if(snap.metadata.fromCache && snap.empty && load().length) return; /* offline and nothing cached: keep the phone's copy */
     const dirty = getJSON(DIRTY, {}), mine = {};
@@ -204,4 +210,10 @@ function push(){
     }).catch(err => { console.error(err); if(link === target) status("warn", ERR[err.code] || "Could not save to the cloud (" + err.code + ")"); });
   });
 }
-window.babyflowCloud = { push };
+/* The birth date sits on the baby document, so everyone in the diary gets the same estimate */
+function pushBirth(){
+  if(!link) return;
+  updateDoc(babyRef(), { birth: getJSON(BIRTH, null) }).catch(e => { console.error(e); toast("Birth date is saved on this phone only"); });
+}
+$("accBirth").addEventListener("click", () => { $("accountDlg").close(); openBirth(); });
+window.babyflowCloud = { push, pushBirth };

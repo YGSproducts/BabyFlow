@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Delete?", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at ", tlToday:"Today\u2019s timeline", tlYesterday:"Yesterday\u2019s timeline", tlDay:"Timeline \u00b7 ", tlEmptyDay:"Nothing logged on this day", todayLbl:"Today", yesterdayLbl:"Yesterday" };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Delete?", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at ", tlToday:"Today\u2019s timeline", tlYesterday:"Yesterday\u2019s timeline", tlDay:"Timeline \u00b7 ", tlEmptyDay:"Nothing logged on this day", notTired:"Probably not tired yet", gettingTired:"May be getting tired", tired:"Probably tired", nextSleep:"Next sleep ", addBirth:"Add birth date", errBirth:"Enter a birth date", errBirthFuture:"That date is in the future", birthSaved:"Birth date saved", todayLbl:"Today", yesterdayLbl:"Yesterday" };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -46,6 +46,28 @@ function maxFeedGap(start){ return evening(start) ? MAX_FEED_NIGHT : MAX_FEED_DA
 /* A sleep nobody ended: he surely woke up, but we don't know when */
 function forgotWake(e, now){ return e.type === "sleep" && e.end === null && (e.wakeUnknown === true || now - e.start > maxSleep(e.start)); } /* wakeUnknown: she logged that she does not know when he woke */
 function openSleep(ev, now){ return ev.filter(function(e){ return e.type === "sleep" && e.end === null && !forgotWake(e, now); })[0]; }
+/* ---------- Wake window: how long a baby of this age is usually awake between sleeps ----------
+   A general starting point, not medical advice. Ranges fit the Cleveland Clinic age chart.
+   Later they can be replaced by what the diary shows about this baby. Minutes, by full months of age */
+var BIRTH = "babyflow_birth"; /* "YYYY-MM-DD", never written in the code */
+var WINDOWS = [ {upTo:0, from:30, to:60}, {upTo:3, from:60, to:90}, {upTo:4, from:75, to:105}, {upTo:6, from:120, to:150}, {upTo:9, from:150, to:210}, {upTo:12, from:180, to:240} ];
+var QUIET_FROM = 22; /* at night he is expected to go straight back to sleep, so no estimate until morning */
+function ageMonths(birth, now){
+  var p = birth.split("-"), d = new Date(now), m = (d.getFullYear() - p[0])*12 + d.getMonth() + 1 - p[1];
+  return d.getDate() < +p[2] ? m - 1 : m;
+}
+function wakeWindow(birth, now){
+  if(!birth) return null;
+  var m = ageMonths(birth, now); if(m < 0) return null;
+  return WINDOWS.filter(function(w){ return m <= w.upTo; })[0] || null; /* older than a year: no estimate */
+}
+function wakeStatus(woke, now){ /* null when there is nothing honest to say */
+  var h = new Date(now).getHours(), w = wakeWindow(getJSON(BIRTH, null), now);
+  if(!w || h >= QUIET_FROM || h < DAY_FROM) return null;
+  var from = woke + w.from*60000, to = woke + w.to*60000;
+  if(now > to) return {text:T.tired, sub:""};
+  return {text: now < from ? T.notTired : T.gettingTired, sub: T.nextSleep + clock(from) + " \u2013 " + clock(to)};
+}
 function fmt(ms){ var m = Math.floor(ms/60000); if(m<1) return T.under; if(m<60) return m+T.min; return Math.floor(m/60)+T.hr+(m%60)+T.min; }
 function clock(ms){ return new Date(ms).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); }
 function $(id){ return document.getElementById(id); }
@@ -68,6 +90,10 @@ function render(){
   else if(stale){ $("heroLabel").textContent=T.awake; $("heroBig").textContent=T.noInfo; $("heroSub").textContent=T.lastLogged+(lost ? T.fell.toLowerCase()+" "+clock(lost.start) : T.wokeUp.toLowerCase()+" "+clock(last.end)); }
   else if(last){ $("heroLabel").textContent=T.awake; $("heroBig").textContent=fmt(now-last.end); $("heroSub").textContent=T.woke+clock(last.end); }
   else { $("heroLabel").textContent=T.awake; $("heroBig").textContent="-"; $("heroSub").textContent=T.noData; }
+  var awake = !cur && !stale && !!last, ws = awake ? wakeStatus(last.end, now) : null;
+  $("heroState").textContent = ws ? ws.text : ""; $("heroNext").textContent = ws ? ws.sub : "";
+  if(ws && ws.sub){ $("heroSub").textContent = ""; } /* keeps the card short; the wake-up time is also on the Last sleep card */
+  $("heroCard").classList.toggle("has-state", !!ws);
   $("lastSleep").textContent = stale || (last && last.start === null) ? T.noInfo : last ? fmt(last.end-last.start) : "-";
   $("lastSleepSub").textContent = stale ? "" : !last ? "" : last.start === null ? T.until+clock(last.end) : clock(last.start)+" – "+clock(last.end);
   $("lastFeed").textContent = staleFeed ? T.noInfo : lf ? clock(lf.start) : "-";
@@ -75,6 +101,7 @@ function render(){
   $("chipSleep").innerHTML = I.moon; $("chipFeed").innerHTML = I.bottle;
   /* "No data" can always be tapped to fill in what is missing */
   tapTo("heroCard", stale, function(){ if(lost){ openEdit(lost.id); } else { openAdd("sleep", {start:last.end, end:Date.now(), open:true}); } });
+  if(awake && !getJSON(BIRTH, null)){ tapTo("heroCard", true, openBirth, T.addBirth); }
   tapTo("sleepCard", stale || (last && last.start === null), stale ? $("heroCard").onclick : function(){ openEdit(last.id); });
   tapTo("feedCard", staleFeed, function(){ openAdd("feed", lf ? {start:lf.start, end:Date.now(), open:true} : null); });
   setBtn("sleepBtn", cur?I.sun:I.moon, cur?T.wokeUp:T.fell);
@@ -122,11 +149,11 @@ function gaps(ev, now, from){
   });
   return out;
 }
-function tapTo(id, on, fn){
+function tapTo(id, on, fn, text){
   var el = $(id), hint = el.querySelector(".tap-hint");
   el.classList.toggle("tappable", !!on); el.onclick = on ? fn : null;
   if(on){ el.setAttribute("role","button"); } else { el.removeAttribute("role"); }
-  hint.textContent = on ? "+ " + T.tapAdd : "";
+  hint.textContent = on ? "+ " + (text || T.tapAdd) : "";
 }
 function dayStart(off){ var d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - off); return d.getTime(); }
 function dayName(off){ return off === 0 ? T.todayLbl : off === 1 ? T.yesterdayLbl : new Date(dayStart(off)).toLocaleDateString("en-GB",{weekday:"short", day:"numeric", month:"short"}); }
@@ -295,6 +322,17 @@ $("dlgSave").addEventListener("click", saveDlg);
 $("dlgDelete").addEventListener("click", deleteDlg);
 $("dlgCancel").addEventListener("click", function(){ $("editDlg").close(); });
 Array.prototype.forEach.call(document.querySelectorAll('input[name="etype"]'), function(r){ r.addEventListener("change", syncType); });
+
+/* ---------- Birth date ---------- */
+function openBirth(){ $("birthErr").textContent = ""; $("birthDate").value = getJSON(BIRTH, null) || ""; $("birthDlg").showModal(); }
+$("birthCancel").addEventListener("click", function(){ $("birthDlg").close(); });
+$("birthSave").addEventListener("click", function(){
+  var v = $("birthDate").value;
+  if(!v){ $("birthErr").textContent = T.errBirth; return; }
+  if(ageMonths(v, Date.now()) < 0){ $("birthErr").textContent = T.errBirthFuture; return; }
+  setJSON(BIRTH, v); $("birthDlg").close(); render(); toast(T.birthSaved);
+  if(window.babyflowCloud){ window.babyflowCloud.pushBirth(); }
+});
 
 /* ---------- Press feedback ---------- */
 document.addEventListener("touchstart", function(){}, {passive:true}); /* lets :active work on iPhone */

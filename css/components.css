@@ -17,6 +17,9 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-lati
 .hero .label{font-size:var(--fs-body);font-weight:700}
 .hero .big{font-size:var(--fs-display);font-weight:800;line-height:1.1;margin:var(--space-1) 0;letter-spacing:-1px}
 .hero .sub{font-size:var(--fs-body);font-weight:500}
+.hero .state{font-size:var(--fs-title);font-weight:800;margin-top:var(--space-2)}
+.hero .state:empty,.hero .sub:empty{display:none}
+.hero.has-state{padding-top:var(--space-5);padding-bottom:64px}
 .hero svg.waves{position:absolute;left:0;right:0;bottom:0;width:100%;height:64px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);margin-top:var(--space-3)}
 .card{background:var(--surface);border-radius:var(--radius-lg);padding:var(--space-4);box-shadow:var(--shadow-1)}
