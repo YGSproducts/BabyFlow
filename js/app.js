@@ -44,7 +44,7 @@ function evening(t){ var h = new Date(t).getHours(); return h >= 17 || h < 5; }
 function maxSleep(start){ return evening(start) ? MAX_NIGHT : MAX_NAP; }
 function maxFeedGap(start){ return evening(start) ? MAX_FEED_NIGHT : MAX_FEED_DAY; }
 /* A sleep nobody ended: he surely woke up, but we don't know when */
-function forgotWake(e, now){ return e.type === "sleep" && e.end === null && now - e.start > maxSleep(e.start); }
+function forgotWake(e, now){ return e.type === "sleep" && e.end === null && (e.wakeUnknown === true || now - e.start > maxSleep(e.start)); } /* wakeUnknown: she logged that she does not know when he woke */
 function openSleep(ev, now){ return ev.filter(function(e){ return e.type === "sleep" && e.end === null && !forgotWake(e, now); })[0]; }
 function fmt(ms){ var m = Math.floor(ms/60000); if(m<1) return T.under; if(m<60) return m+T.min; return Math.floor(m/60)+T.hr+(m%60)+T.min; }
 function clock(ms){ return new Date(ms).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); }
@@ -175,9 +175,11 @@ function nearTime(hhmm, old){
 }
 function chosenType(){ return document.querySelector('input[name="etype"]:checked').value; }
 function syncType(){
-  var sleep = chosenType() === "sleep", unsure = sleep && $("fUnsure").checked;
-  $("endRow").style.display = sleep ? "block" : "none";
-  $("unsureRow").style.display = sleep ? "flex" : "none";
+  var sleep = chosenType() === "sleep", unsure = sleep && $("fUnsure").checked, noWake = sleep && $("fNoWake").checked;
+  if(unsure && noWake){ $("fNoWake").checked = noWake = false; } /* at least one time is needed */
+  $("endRow").style.display = sleep && !noWake ? "block" : "none";
+  $("unsureRow").style.display = sleep && !noWake ? "flex" : "none";
+  $("noWakeRow").style.display = sleep && !unsure ? "flex" : "none";
   $("startRow").style.display = unsure ? "none" : "block";
   $("endHint").style.display = unsure ? "none" : "block";
   $("lblStart").textContent = sleep ? T.fellLbl : T.timeLbl;
@@ -190,6 +192,7 @@ function openEdit(id){
   $("typeRow").style.display = "none";
   document.querySelector('input[name="etype"][value="' + e.type + '"]').checked = true;
   $("fUnsure").checked = e.start === null;
+  $("fNoWake").checked = e.type === "sleep" && e.wakeUnknown === true;
   $("fStart").value = e.start === null ? "" : toTime(e.start);
   $("fEnd").value = e.type === "sleep" && e.end !== null ? toTime(e.end) : "";
   $("dlgDelete").style.display = "block";
@@ -203,7 +206,7 @@ function openAdd(type, g){
   $("dlgRange").textContent = gap ? (gap.day ? gap.day : T.between + rangeText(gap)) : "";
   $("typeRow").style.display = "grid";
   document.querySelector('input[name="etype"][value="' + (type || "feed") + '"]').checked = true;
-  $("fUnsure").checked = false;
+  $("fUnsure").checked = false; $("fNoWake").checked = false;
   $("fStart").value = gap ? "" : toTime(Date.now()); $("fEnd").value = "";
   $("dlgDelete").style.display = "none";
   syncType(); $("editDlg").showModal();
@@ -214,7 +217,7 @@ function duplicateOf(ev, item){
     if(e.id === item.id || e.type !== item.type) return false;
     if(Math.abs(when(e) - when(item)) < 60000) return true;
     if(item.type !== "sleep") return false;
-    var a1 = item.start === null ? item.end : item.start, a2 = item.end === null ? Date.now() : item.end;
+    var a1 = item.start === null ? item.end : item.start, a2 = item.end !== null ? item.end : item.wakeUnknown ? a1 : Date.now();
     var b1 = e.start === null ? e.end : e.start, b2 = e.end !== null ? e.end : forgotWake(e, Date.now()) ? b1 : Date.now(); /* wake-up never logged: only its start counts */
     return a1 < b2 && b1 < a2;
   })[0];
@@ -223,8 +226,8 @@ function saveDlg(){
   var ev = load(), now = Date.now(), type = chosenType(), err = $("dlgErr");
   var old = editId === null ? null : byId(ev, editId);
   if(editId !== null && !old){ $("editDlg").close(); render(); return; } /* deleted meanwhile on another phone */
-  var sleep = type === "sleep", unsure = sleep && $("fUnsure").checked;
-  var fs = $("fStart").value, fe = $("fEnd").value, start, end;
+  var sleep = type === "sleep", unsure = sleep && $("fUnsure").checked, noWake = sleep && !unsure && $("fNoWake").checked;
+  var fs = $("fStart").value, fe = noWake ? "" : $("fEnd").value, start, end;
   if(!unsure && !fs){ err.textContent = T.errTime; return; }
   if(unsure && !fe){ err.textContent = T.errWake; return; }
   if(sleep && fe){
@@ -239,14 +242,15 @@ function saveDlg(){
   } else {
     start = old ? nearTime(fs, when(old)) : lastTime(fs);
     end = sleep ? null : start;
-    if(sleep && ev.some(function(e){ return e.id !== editId && e.type === "sleep" && e.end === null && !forgotWake(e, now); })){ err.textContent = T.errOpen; return; }
+    if(sleep && !noWake && ev.some(function(e){ return e.id !== editId && e.type === "sleep" && e.end === null && !forgotWake(e, now); })){ err.textContent = T.errOpen; return; }
   }
-  if(gap && (when({start:start, end:end}) < gap.start - gap.start % 60000 || (end === null && !gap.open))){
+  if(gap && (when({start:start, end:end}) < gap.start - gap.start % 60000 || (end === null && !noWake && !gap.open))){
     err.textContent = end === null ? T.errWake : T.errRange + rangeText(gap); return;
   }
   if((end === null ? start : end) > now){ err.textContent = T.errFuture; return; }
   if(sleep && start !== null && end !== null && end - start > 12*3600000){ err.textContent = T.errLong; return; }
   var item = {id: old ? old.id : newId(), type: type, start: start, end: end};
+  if(noWake){ item.wakeUnknown = true; }
   var dup = duplicateOf(ev, item);
   if(dup){ err.textContent = Math.abs(when(dup) - when(item)) < 60000 ? T.errDup : T.errOverlap; return; }
   if(old){ ev[ev.indexOf(old)] = item; } else { ev.push(item); }
@@ -272,6 +276,7 @@ function toast(msg, actLabel, act){ /* short message at the bottom, with an opti
   function hide(){ clearTimeout(toastTimer); t.classList.remove("show"); setTimeout(function(){ t.hidden = true; }, 250); }
 }
 $("fUnsure").addEventListener("change", syncType);
+$("fNoWake").addEventListener("change", syncType);
 $("timeline").addEventListener("click", function(e){
   var g = e.target.closest(".tl-gap"); if(g){ openAdd(g.hasAttribute("data-feed") ? "feed" : "sleep", {start:+g.getAttribute("data-from"), end:+g.getAttribute("data-to"), open:g.hasAttribute("data-open")}); return; }
   var b = e.target.closest(".tl-edit"); if(b){ openEdit(b.getAttribute("data-id")); }

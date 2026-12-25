@@ -176,7 +176,7 @@ function subscribe(l){
     const dirty = getJSON(DIRTY, {}), mine = {};
     load().forEach(e => { mine[e.id] = e; });
     const next = [];
-    snap.forEach(d => { if(!dirty[d.id]){ const v = d.data(); next.push({ id: d.id, type: v.type, start: v.start, end: v.end }); } });
+    snap.forEach(d => { if(!dirty[d.id]){ const v = d.data(); const x = { id: d.id, type: v.type, start: v.start, end: v.end }; if(v.wakeUnknown === true) x.wakeUnknown = true; next.push(x); } });
     Object.keys(dirty).forEach(id => { if(mine[id]) next.push(mine[id]); });
     save(next); render(); report(snap.metadata.fromCache);
   }, e => { console.error(e); status("warn", ERR[e.code] || "Sync stopped (" + e.code + ")"); });
@@ -196,7 +196,7 @@ function push(){
   const ev = load(), target = link;
   Object.keys(getJSON(DIRTY, {})).forEach(id => {
     const e = ev.find(x => x.id === id), sent = JSON.stringify(e), ref = doc(events(), id);
-    const job = e ? setDoc(ref, { type: e.type, start: e.start, end: e.end }) : deleteDoc(ref);
+    const job = e ? setDoc(ref, Object.assign({ type: e.type, start: e.start, end: e.end }, e.wakeUnknown === true ? { wakeUnknown: true } : {})) : deleteDoc(ref);
     job.then(() => {
       if(link !== target) return;
       if(JSON.stringify(load().find(x => x.id === id)) !== sent) return; /* changed again meanwhile */
