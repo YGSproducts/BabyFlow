@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at " };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at ", tlToday:"Today\u2019s timeline", tlYesterday:"Yesterday\u2019s timeline", tlDay:"Timeline \u00b7 ", tlEmptyDay:"Nothing logged on this day", todayLbl:"Today", yesterdayLbl:"Yesterday" };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -38,6 +38,7 @@ function applyTheme(){
   document.querySelector('meta[name="theme-color"]').content = dark ? "#1F1A26" : "#FAF5F3";
 }
 /* ---------- Missing data: past these limits something was probably not logged ---------- */
+var dayOff = 0, MAX_BACK = 6; /* timeline day: 0 = today, 1 = yesterday ... up to a week back */
 var HOUR = 3600000, MAX_AWAKE = 4*HOUR, MAX_FEED_DAY = 5*HOUR, MAX_FEED_NIGHT = 8*HOUR, MAX_NAP = 4*HOUR, MAX_NIGHT = 12*HOUR;
 function evening(t){ var h = new Date(t).getHours(); return h >= 17 || h < 5; }
 function maxSleep(start){ return evening(start) ? MAX_NIGHT : MAX_NAP; }
@@ -127,15 +128,24 @@ function tapTo(id, on, fn){
   if(on){ el.setAttribute("role","button"); } else { el.removeAttribute("role"); }
   hint.textContent = on ? "+ " + T.tapAdd : "";
 }
+function dayStart(off){ var d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - off); return d.getTime(); }
+function dayName(off){ return off === 0 ? T.todayLbl : off === 1 ? T.yesterdayLbl : new Date(dayStart(off)).toLocaleDateString("en-GB",{weekday:"short", day:"numeric", month:"short"}); }
 function renderTimeline(){
   var ev = load(), now = Date.now();
-  var d = new Date(); d.setHours(0,0,0,0);
-  var today = ev.filter(function(e){ return e.end === null ? !forgotWake(e, now) || now - e.start < 24*HOUR : e.end >= d.getTime(); }) /* includes a night that began yesterday */
+  var from = dayStart(dayOff), to = dayOff === 0 ? Infinity : dayStart(dayOff - 1);
+  $("tlTitle").textContent = dayOff === 0 ? T.tlToday : dayOff === 1 ? T.tlYesterday : T.tlDay + dayName(dayOff);
+  $("dayLbl").textContent = dayName(dayOff);
+  $("dayPrev").disabled = dayOff >= MAX_BACK; $("dayNext").disabled = dayOff === 0;
+  var today = dayOff === 0
+    ? ev.filter(function(e){ return e.end === null ? !forgotWake(e, now) || now - e.start < 24*HOUR : e.end >= from; }) /* includes a night that began yesterday */
+    : ev.filter(function(e){ return when(e) < to && (e.end === null ? when(e) : e.end) >= from; }); /* anything that touches that day */
+  var holes = gaps(ev, now, from).filter(function(g){ return g.start < to; })
+    .map(function(g){ return g.end > to ? {gap:true, feed:g.feed, start:g.start, end:to - 60000, open:false} : g; }); /* past day: stop the gap at midnight */
 
   var box = $("timeline");
-  var rows = today.concat(gaps(ev, now, d.getTime())).sort(function(a,b){ return (b.gap ? b.end : when(b)) - (a.gap ? a.end : when(a)); });
-  var newest = rows.filter(function(e){ return !e.gap; })[0];
-  if(!rows.length){ box.innerHTML = '<div class="tl-empty">'+T.tlEmpty+'</div>'; return; }
+  var rows = today.concat(holes).sort(function(a,b){ return (b.gap ? b.end : when(b)) - (a.gap ? a.end : when(a)); });
+  var newest = dayOff === 0 ? rows.filter(function(e){ return !e.gap; })[0] : null;
+  if(!rows.length){ box.innerHTML = '<div class="tl-empty">' + (dayOff === 0 ? T.tlEmpty : T.tlEmptyDay) + '</div>'; return; }
   box.innerHTML = rows.map(function(e){
     if(e.gap){ return '<button class="tl-row tl-gap" data-from="' + e.start + '" data-to="' + e.end + '"' + (e.open ? ' data-open="1"' : '') + (e.feed ? ' data-feed="1"' : '') + '><div><div class="tl-time">' + T.noInfo + '</div><div class="tl-label">' + (e.feed ? T.gapFeed : T.gap) + ' ' + clock(e.start) + ' \u2013 ' + (e.open ? T.now : clock(e.end)) + '</div></div><div class="tl-dur">+ ' + T.tapAdd + '</div></button>'; }
     var lost = forgotWake(e, now);
@@ -190,8 +200,8 @@ function rangeText(g){ return clock(g.start) + " \u2013 " + (g.open ? T.now : cl
 /* g = the stretch with no data that is being filled in (optional) */
 function openAdd(type, g){
   editId = null; gap = g || null; resetDlg();
-  $("dlgTitle").textContent = gap ? T.addGap : T.addTitle;
-  $("dlgRange").textContent = gap ? T.between + rangeText(gap) : "";
+  $("dlgTitle").textContent = gap && !gap.day ? T.addGap : T.addTitle;
+  $("dlgRange").textContent = gap ? (gap.day ? gap.day : T.between + rangeText(gap)) : "";
   $("typeRow").style.display = "grid";
   document.querySelector('input[name="etype"][value="' + (type || "feed") + '"]').checked = true;
   $("fUnsure").checked = false;
@@ -267,7 +277,12 @@ $("timeline").addEventListener("click", function(e){
   var g = e.target.closest(".tl-gap"); if(g){ openAdd(g.hasAttribute("data-feed") ? "feed" : "sleep", {start:+g.getAttribute("data-from"), end:+g.getAttribute("data-to"), open:g.hasAttribute("data-open")}); return; }
   var b = e.target.closest(".tl-edit"); if(b){ openEdit(b.getAttribute("data-id")); }
 });
-$("addPast").addEventListener("click", function(){ openAdd(); });
+$("addPast").addEventListener("click", function(){
+  if(dayOff === 0){ openAdd(); return; }
+  openAdd(null, {start: dayStart(dayOff), end: dayStart(dayOff - 1) - 60000, day: dayName(dayOff)}); /* add into the day on screen */
+});
+$("dayPrev").addEventListener("click", function(){ if(dayOff < MAX_BACK){ dayOff++; renderTimeline(); } });
+$("dayNext").addEventListener("click", function(){ if(dayOff > 0){ dayOff--; renderTimeline(); } });
 $("dlgSave").addEventListener("click", saveDlg);
 $("dlgDelete").addEventListener("click", deleteDlg);
 $("dlgCancel").addEventListener("click", function(){ $("editDlg").close(); });
