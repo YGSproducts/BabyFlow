@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/tokens.css?v=11">
-<link rel="stylesheet" href="css/components.css?v=22">
+<link rel="stylesheet" href="css/tokens.css?v=12">
+<link rel="stylesheet" href="css/components.css?v=23">
 </head>
 <body>
 <div class="screen">
@@ -27,6 +27,7 @@
       </div>
     </div>
     <div class="header-btns">
+      <button class="icon-btn" id="dashBtn" aria-label="Last days"><svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg></button>
       <button class="icon-btn" id="accountBtn" aria-label="Account and sync"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-4 4-5.8 7.5-5.8s6.500 1.800 7.500 5.800"/></svg><i class="dot"></i></button>
       <button class="icon-btn" id="themeBtn" aria-label="Toggle night mode"></button>
     </div>
@@ -91,6 +92,31 @@
     </div>
   </div>
 </dialog>
+<dialog class="dash" id="dash" aria-labelledby="dashTitle">
+  <div class="dash-in">
+    <div class="sheet-head"><h2 id="dashTitle">Last days</h2><button class="icon-btn" id="dashClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="seg">
+      <label><input type="radio" name="drange" value="3" checked><span>3 days</span></label>
+      <label><input type="radio" name="drange" value="7"><span>7 days</span></label>
+    </div>
+    <section class="hero dash-hero">
+      <div class="label">Awake between sleeps</div>
+      <div class="big" id="dAwake"></div>
+      <div class="sub" id="dAwakeSub"></div>
+    </section>
+    <div class="grid">
+      <div class="card"><div class="label">Sleep per day</div><div class="value" id="dSleep"></div><div class="sub" id="dSleepSub"></div></div>
+      <div class="card"><div class="label">Feeds per day</div><div class="value" id="dFeeds"></div><div class="sub" id="dFeedsSub"></div></div>
+    </div>
+    <div class="card d-card">
+      <div class="d-legend"><span><i class="k-sleep"></i>Sleep</span><span><i class="k-feed"></i>Feed</span></div>
+      <div id="dChart"></div>
+      <div class="d-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <p class="d-picked" id="dPicked" role="status"></p>
+    </div>
+    <p class="note d-foot">Daily averages use full days only. Days with missing data are left out.</p>
+  </div>
+</dialog>
 <dialog class="sheet-dlg" id="birthDlg">
   <div class="sheet">
     <h2>Baby’s birth date</h2>
@@ -121,7 +147,8 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button class="toast-act" id="toastAct" type="button"></button></div>
-<script src="js/app.js?v=22"></script>
+<script src="js/app.js?v=23"></script>
+<script src="js/dashboard.js?v=1"></script>
 <script type="module" src="js/cloud.js?v=18"></script>
 </body>
 </html>

@@ -111,6 +111,7 @@ function render(){
   setBtn("feedBtn", I.bottle, T.fed);
   $("themeBtn").innerHTML = document.body.classList.contains("night") ? I.day : I.night;
   renderTimeline();
+  if(window.renderDash && $("dash").open){ renderDash(); }
 }
 $("sleepBtn").addEventListener("click", function(){
   var ev = load(), open = openSleep(ev, Date.now());
