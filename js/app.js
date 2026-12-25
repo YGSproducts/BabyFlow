@@ -47,10 +47,11 @@ function maxFeedGap(start){ return evening(start) ? MAX_FEED_NIGHT : MAX_FEED_DA
 function forgotWake(e, now){ return e.type === "sleep" && e.end === null && (e.wakeUnknown === true || now - e.start > maxSleep(e.start)); } /* wakeUnknown: she logged that she does not know when he woke */
 function openSleep(ev, now){ return ev.filter(function(e){ return e.type === "sleep" && e.end === null && !forgotWake(e, now); })[0]; }
 /* ---------- Wake window: how long a baby of this age is usually awake between sleeps ----------
-   A general starting point, not medical advice. Ranges fit the Cleveland Clinic age chart.
+   A general starting point, not medical advice. The ranges are the Cleveland Clinic age chart, unchanged:
+   https://health.clevelandclinic.org/wake-windows-by-age (where two rows meet, the older one is used).
    Later they can be replaced by what the diary shows about this baby. Minutes, by full months of age */
 var BIRTH = "babyflow_birth"; /* "YYYY-MM-DD", never written in the code */
-var WINDOWS = [ {upTo:0, from:30, to:60}, {upTo:3, from:60, to:90}, {upTo:4, from:75, to:105}, {upTo:6, from:120, to:150}, {upTo:9, from:150, to:210}, {upTo:12, from:180, to:240} ];
+var WINDOWS = [ {upTo:0, from:30, to:60}, {upTo:2, from:60, to:120}, {upTo:4, from:75, to:150}, {upTo:6, from:120, to:240}, {upTo:9, from:150, to:270}, {upTo:11, from:180, to:360} ];
 var QUIET_FROM = 22; /* at night he is expected to go straight back to sleep, so no estimate until morning */
 function ageMonths(birth, now){
   var p = birth.split("-"), d = new Date(now), m = (d.getFullYear() - p[0])*12 + d.getMonth() + 1 - p[1];
@@ -61,6 +62,8 @@ function wakeWindow(birth, now){
   var m = ageMonths(birth, now); if(m < 0) return null;
   return WINDOWS.filter(function(w){ return m <= w.upTo; })[0] || null; /* older than a year: no estimate */
 }
+/* Awake longer than this = a sleep was probably not logged. Older babies stay awake longer, so the limit grows with the window */
+function maxAwake(now){ var w = wakeWindow(getJSON(BIRTH, null), now); return Math.max(MAX_AWAKE, w ? w.to*60000 + HOUR : 0); }
 function wakeStatus(woke, now){ /* null when there is nothing honest to say */
   var h = new Date(now).getHours(), w = wakeWindow(getJSON(BIRTH, null), now);
   if(!w || h >= QUIET_FROM || h < DAY_FROM) return null;
@@ -81,7 +84,7 @@ function render(){
   done.sort(function(a,b){ return a.end - b.end; });
   var last = done[done.length-1], lf = feeds[feeds.length-1];
   var lost = sleeps.filter(function(e){ return forgotWake(e, now) && (!last || e.start >= last.end); }).pop();
-  var stale = !cur && (lost || (last && now - last.end > MAX_AWAKE));
+  var stale = !cur && (lost || (last && now - last.end > maxAwake(now)));
   var staleFeed = lf ? now - lf.start > maxFeedGap(lf.start) : sleeps.length > 0;
   var h = new Date().getHours();
   applyTheme();
@@ -140,7 +143,7 @@ function gaps(ev, now, from){
     var next = s.slice(i+1).filter(function(x){ return when(x) > e.end; })[0];
     if(next && next.start === null) return; /* that row already says the start was not logged */
     var to = next ? next.start : now;
-    if(to - e.end > MAX_AWAKE && to >= from){ out.push({gap:true, start:e.end, end:to, open:!next}); }
+    if(to - e.end > maxAwake(now) && to >= from){ out.push({gap:true, start:e.end, end:to, open:!next}); }
   });
   var f = ev.filter(function(e){ return e.type === "feed"; });
   f.forEach(function(e, i){
