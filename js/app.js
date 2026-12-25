@@ -177,11 +177,15 @@ function chosenType(){ return document.querySelector('input[name="etype"]:checke
 function syncType(){
   var sleep = chosenType() === "sleep", unsure = sleep && $("fUnsure").checked, noWake = sleep && $("fNoWake").checked;
   if(unsure && noWake){ $("fNoWake").checked = noWake = false; } /* at least one time is needed */
-  $("endRow").style.display = sleep && !noWake ? "block" : "none";
-  $("unsureRow").style.display = sleep && !noWake ? "flex" : "none";
-  $("noWakeRow").style.display = sleep && !unsure ? "flex" : "none";
-  $("startRow").style.display = unsure ? "none" : "block";
-  $("endHint").style.display = unsure ? "none" : "block";
+  $("endRow").style.display = sleep ? "block" : "none";
+  $("unsureRow").style.display = sleep ? "flex" : "none";
+  $("startRow").classList.toggle("solo", !sleep);
+  /* "Not sure" greys out the time next to it; only one of the two can be on */
+  $("fStart").disabled = unsure; if(unsure) $("fStart").value = "";
+  $("fEnd").disabled = noWake; if(noWake) $("fEnd").value = "";
+  $("fUnsure").disabled = noWake; $("fNoWake").disabled = unsure;
+  $("unsureRow").classList.toggle("off", noWake); $("noWakeRow").classList.toggle("off", unsure);
+  $("endHint").style.display = noWake ? "none" : "block";
   $("lblStart").textContent = sleep ? T.fellLbl : T.timeLbl;
 }
 function resetDlg(){ $("dlgErr").textContent = ""; delArmed = false; $("dlgDelete").textContent = T.del; }
