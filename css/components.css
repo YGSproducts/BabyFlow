@@ -139,3 +139,9 @@ button:active{transform:scale(.96)}
 .check.mini{margin:0;flex:1;min-width:0}
 .check.off{opacity:.35}
 .fld.solo .fld-line input[type="time"]{margin-inline-start:0}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
+.sheet-head h2{margin:0}
+.del-btn{flex:none;display:inline-flex;align-items:center;gap:6px;min-width:44px;height:44px;padding:0 10px;border:0;border-radius:var(--radius-xl);background:var(--surface-soft);color:var(--text-soft);font-family:inherit;font-size:15px;font-weight:800;justify-content:center;transition:background .15s,color .15s}
+.del-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.del-btn.armed{background:#C4566E;color:#fff;padding:0 14px}
+.sheet-actions.pair{grid-template-columns:1fr 1fr}

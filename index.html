@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/tokens.css?v=11">
-<link rel="stylesheet" href="css/components.css?v=19">
+<link rel="stylesheet" href="css/components.css?v=20">
 </head>
 <body>
 <div class="screen">
@@ -53,7 +53,7 @@
 </div>
 <dialog class="sheet-dlg" id="editDlg">
   <div class="sheet">
-    <h2 id="dlgTitle"></h2>
+    <div class="sheet-head"><h2 id="dlgTitle"></h2><button class="del-btn" id="dlgDelete" type="button" aria-label="Delete event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span id="delTxt"></span></button></div>
     <p class="note" id="dlgRange"></p>
     <div class="seg" id="typeRow">
       <label><input type="radio" name="etype" value="feed" checked><span>Feed</span></label>
@@ -62,10 +62,9 @@
     <div class="fld" id="startRow"><label for="fStart" id="lblStart">Time</label><div class="fld-line"><label class="check mini" id="unsureRow"><input type="checkbox" id="fUnsure"><span>Not sure</span></label><input type="time" id="fStart"></div></div>
     <div class="fld" id="endRow"><label for="fEnd">Woke up at</label><div class="fld-line"><label class="check mini" id="noWakeRow"><input type="checkbox" id="fNoWake"><span>Not sure</span></label><input type="time" id="fEnd"></div><small id="endHint">Leave empty if still sleeping</small></div>
     <div class="err" id="dlgErr" role="alert"></div>
-    <div class="sheet-actions">
-      <button class="btn btn-primary" id="dlgSave" type="button">Save</button>
-      <button class="btn btn-danger" id="dlgDelete" type="button">Delete</button>
+    <div class="sheet-actions pair">
       <button class="btn" id="dlgCancel" type="button">Cancel</button>
+      <button class="btn btn-primary" id="dlgSave" type="button">Save</button>
     </div>
   </div>
 </dialog>
@@ -107,7 +106,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button class="toast-act" id="toastAct" type="button"></button></div>
-<script src="js/app.js?v=18"></script>
+<script src="js/app.js?v=20"></script>
 <script type="module" src="js/cloud.js?v=17"></script>
 </body>
 </html>

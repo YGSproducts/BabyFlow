@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at ", tlToday:"Today\u2019s timeline", tlYesterday:"Yesterday\u2019s timeline", tlDay:"Timeline \u00b7 ", tlEmptyDay:"Nothing logged on this day", todayLbl:"Today", yesterdayLbl:"Yesterday" };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Delete?", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at ", tlToday:"Today\u2019s timeline", tlYesterday:"Yesterday\u2019s timeline", tlDay:"Timeline \u00b7 ", tlEmptyDay:"Nothing logged on this day", todayLbl:"Today", yesterdayLbl:"Yesterday" };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -188,7 +188,7 @@ function syncType(){
   $("endHint").style.display = noWake ? "none" : "block";
   $("lblStart").textContent = sleep ? T.fellLbl : T.timeLbl;
 }
-function resetDlg(){ $("dlgErr").textContent = ""; delArmed = false; $("dlgDelete").textContent = T.del; }
+function resetDlg(){ $("dlgErr").textContent = ""; delArmed = false; $("dlgDelete").classList.remove("armed"); $("delTxt").textContent = ""; }
 function openEdit(id){
   var e = byId(load(), id); if(!e) return;
   editId = id; gap = null; resetDlg(); $("dlgRange").textContent = "";
@@ -199,7 +199,7 @@ function openEdit(id){
   $("fNoWake").checked = e.type === "sleep" && e.wakeUnknown === true;
   $("fStart").value = e.start === null ? "" : toTime(e.start);
   $("fEnd").value = e.type === "sleep" && e.end !== null ? toTime(e.end) : "";
-  $("dlgDelete").style.display = "block";
+  $("dlgDelete").style.display = "inline-flex";
   syncType(); $("editDlg").showModal();
 }
 function rangeText(g){ return clock(g.start) + " \u2013 " + (g.open ? T.now : clock(g.end)); }
@@ -261,7 +261,7 @@ function saveDlg(){
   $("editDlg").close(); commit(ev, item.id);
 }
 function deleteDlg(){
-  if(!delArmed){ delArmed = true; $("dlgDelete").textContent = T.confirmDel; return; }
+  if(!delArmed){ delArmed = true; $("dlgDelete").classList.add("armed"); $("delTxt").textContent = T.confirmDel; return; } /* first tap: the bin opens into a red "Delete?" */
   var id = editId, all = load(), gone = all.filter(function(e){ return e.id === id; })[0];
   var ev = all.filter(function(e){ return e.id !== id; });
   $("editDlg").close(); commit(ev, id);
