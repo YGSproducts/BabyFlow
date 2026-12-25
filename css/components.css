@@ -175,3 +175,5 @@ button:active{transform:scale(.96)}
 .d-foot{font-size:var(--fs-caption);margin:var(--space-3) var(--space-2) 0}
 /* Dark mode: a thin light line so the round buttons stand out from the background */
 body.night .icon-btn{border:1px solid rgba(250,245,243,.45)}
+.hero .src{font-size:var(--fs-caption);font-weight:500;opacity:.85;margin-top:2px}
+.hero .src:empty{display:none}

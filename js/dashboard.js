@@ -3,19 +3,6 @@
 var D = { days:3, picked:null, noData:"Not enough data yet" };
 var MIN_WINDOWS = 3, MIN_FOR_RANGE = 8; /* fewer than this says too little to show */
 
-function middle(sorted, q){ var p = (sorted.length - 1)*q, i = Math.floor(p), n = sorted[Math.min(i + 1, sorted.length - 1)]; return sorted[i] + (n - sorted[i])*(p - i); }
-function quiet(t){ var h = new Date(t).getHours(); return h >= QUIET_FROM || h < DAY_FROM; }
-
-/* Time awake between two sleeps. Both ends must be logged, and night wakings are not counted */
-function awakeWindows(ev, from, now){
-  var s = ev.filter(function(e){ return e.type === "sleep"; }), out = [];
-  for(var i = 0; i < s.length - 1; i++){
-    var a = s[i].end, b = s[i+1].start;
-    if(a === null || b === null || a < from || quiet(a)) continue;
-    if(b - a >= 60000 && b - a <= maxAwake(now)) out.push(b - a);
-  }
-  return out.sort(function(x,y){ return x - y; });
-}
 /* One day, midnight to midnight */
 function daySummary(ev, off, now){
   var from = dayStart(off), to = off === 0 ? now : dayStart(off - 1);
