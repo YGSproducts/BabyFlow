@@ -99,11 +99,12 @@ async function run(fn){ /* one action at a time, with a readable error */
   try { await fn(); } catch(e){ console.error(e); $("gErr").textContent = ERR[e.code] || "Something went wrong (" + (e.code || e.message) + ")"; }
   btns.forEach(b => b.disabled = false);
 }
+const REQUIRE_VERIFY = false; /* email confirmation is off for now (Walla blocks Firebase emails). Set true to turn it back on */
 $("gForm").addEventListener("submit", ev => {
   ev.preventDefault();
   const mail = $("gEmail").value.trim(), pass = $("gPass").value;
   run(async () => {
-    if(mode === "signup"){ const c = await createUserWithEmailAndPassword(auth, mail, pass); $("gPass").value = ""; await sendEmailVerification(c.user); }
+    if(mode === "signup"){ const c = await createUserWithEmailAndPassword(auth, mail, pass); $("gPass").value = ""; if(REQUIRE_VERIFY) await sendEmailVerification(c.user); }
     else { await signInWithEmailAndPassword(auth, mail, pass); $("gPass").value = ""; }
   });
 });
@@ -137,7 +138,7 @@ $("gSkip").addEventListener("click", () => { $("gate").hidden = true; });
 /* ---------- Who is signed in, and which baby ---------- */
 async function route(u){
   if(!u){ show("signin"); return; }
-  if(!u.emailVerified){ show("verify", "We sent a link to " + u.email + ". Open it, then come back here. The sender is noreply@" + firebaseConfig.authDomain + "."); return; }
+  if(REQUIRE_VERIFY && !u.emailVerified){ show("verify", "We sent a link to " + u.email + ". Open it, then come back here. The sender is noreply@" + firebaseConfig.authDomain + "."); return; }
   const saved = getJSON(LINK, null);
   if(saved && saved.uid === u.uid){ $("gate").hidden = true; subscribe(saved); return; }
   await run(() => findBaby(u));
