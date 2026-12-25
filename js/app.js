@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo" };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at " };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -96,7 +96,9 @@ $("sleepBtn").addEventListener("click", function(){
   commit(ev, id);
 });
 $("feedBtn").addEventListener("click", function(){
-  var ev = load(), n = Date.now(); var e = {id:newId(),type:"feed",start:n,end:n}; ev.push(e); commit(ev, e.id);
+  var ev = load(), n = Date.now(); var e = {id:newId(),type:"feed",start:n,end:n};
+  var dup = duplicateOf(ev, e); if(dup){ toast(T.feedDup + clock(dup.start)); return; } /* a double tap */
+  ev.push(e); commit(ev, e.id);
 });
 $("themeBtn").addEventListener("click", function(){ setJSON(THEME, {dark: !document.body.classList.contains("night"), until: nextSwitch()}); render(); });
 setInterval(render, 30000);
@@ -197,6 +199,17 @@ function openAdd(type, g){
   $("dlgDelete").style.display = "none";
   syncType(); $("editDlg").showModal();
 }
+/* Same event twice? Same type within a minute, or two sleeps that overlap */
+function duplicateOf(ev, item){
+  return ev.filter(function(e){
+    if(e.id === item.id || e.type !== item.type) return false;
+    if(Math.abs(when(e) - when(item)) < 60000) return true;
+    if(item.type !== "sleep") return false;
+    var a1 = item.start === null ? item.end : item.start, a2 = item.end === null ? Date.now() : item.end;
+    var b1 = e.start === null ? e.end : e.start, b2 = e.end !== null ? e.end : forgotWake(e, Date.now()) ? b1 : Date.now(); /* wake-up never logged: only its start counts */
+    return a1 < b2 && b1 < a2;
+  })[0];
+}
 function saveDlg(){
   var ev = load(), now = Date.now(), type = chosenType(), err = $("dlgErr");
   var old = editId === null ? null : byId(ev, editId);
@@ -225,6 +238,8 @@ function saveDlg(){
   if((end === null ? start : end) > now){ err.textContent = T.errFuture; return; }
   if(sleep && start !== null && end !== null && end - start > 12*3600000){ err.textContent = T.errLong; return; }
   var item = {id: old ? old.id : newId(), type: type, start: start, end: end};
+  var dup = duplicateOf(ev, item);
+  if(dup){ err.textContent = Math.abs(when(dup) - when(item)) < 60000 ? T.errDup : T.errOverlap; return; }
   if(old){ ev[ev.indexOf(old)] = item; } else { ev.push(item); }
   $("editDlg").close(); commit(ev, item.id);
 }
@@ -257,3 +272,12 @@ $("dlgSave").addEventListener("click", saveDlg);
 $("dlgDelete").addEventListener("click", deleteDlg);
 $("dlgCancel").addEventListener("click", function(){ $("editDlg").close(); });
 Array.prototype.forEach.call(document.querySelectorAll('input[name="etype"]'), function(r){ r.addEventListener("change", syncType); });
+
+/* ---------- Press feedback ---------- */
+document.addEventListener("touchstart", function(){}, {passive:true}); /* lets :active work on iPhone */
+Array.prototype.forEach.call(document.querySelectorAll(".action"), function(b){
+  b.addEventListener("click", function(){
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); /* restart the animation */
+  });
+  b.addEventListener("animationend", function(){ b.classList.remove("pop"); });
+});
