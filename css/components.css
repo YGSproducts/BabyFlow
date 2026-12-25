@@ -112,3 +112,8 @@ button.tl-gap{width:100%;color:var(--text);font-family:inherit;font-size:var(--f
 .member{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);font-weight:700}
 .member span{min-width:0;overflow-wrap:anywhere}
 #shLink{width:100%;margin-bottom:var(--space-5)}
+.toast{position:fixed;left:var(--space-4);right:var(--space-4);bottom:calc(var(--space-6) + env(safe-area-inset-bottom));z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);background:var(--c-deep);color:#FAF5F3;border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);box-shadow:var(--shadow-2);font-weight:700;font-size:var(--fs-body);opacity:0;transform:translateY(12px);transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:none}
+.toast-act{border:0;background:var(--c-lilac);color:var(--c-deep);font-family:inherit;font-weight:800;font-size:var(--fs-body);border-radius:var(--radius-md);min-height:44px;padding:0 var(--space-4)}
+body.night .toast{background:var(--c-lilac);color:var(--c-deep)}
+body.night .toast-act{background:var(--c-deep);color:#FAF5F3}

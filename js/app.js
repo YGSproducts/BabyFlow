@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between " };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Tap again to delete", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo" };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -230,8 +230,22 @@ function saveDlg(){
 }
 function deleteDlg(){
   if(!delArmed){ delArmed = true; $("dlgDelete").textContent = T.confirmDel; return; }
-  var id = editId, ev = load().filter(function(e){ return e.id !== id; });
+  var id = editId, all = load(), gone = all.filter(function(e){ return e.id === id; })[0];
+  var ev = all.filter(function(e){ return e.id !== id; });
   $("editDlg").close(); commit(ev, id);
+  if(gone){ toast(T.deleted, T.undo, function(){ /* put it back */
+    var now = load(); if(!now.some(function(e){ return e.id === gone.id; })){ now.push(gone); commit(now, gone.id); }
+  }); }
+}
+var toastTimer;
+function toast(msg, actLabel, act){ /* short message at the bottom, with an optional button */
+  var t = $("toast");
+  $("toastMsg").textContent = msg;
+  var b = $("toastAct"); b.hidden = !act; b.textContent = actLabel || "";
+  b.onclick = function(){ hide(); if(act) act(); };
+  t.hidden = false; requestAnimationFrame(function(){ t.classList.add("show"); });
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, 5000);
+  function hide(){ clearTimeout(toastTimer); t.classList.remove("show"); setTimeout(function(){ t.hidden = true; }, 250); }
 }
 $("fUnsure").addEventListener("change", syncType);
 $("timeline").addEventListener("click", function(e){
