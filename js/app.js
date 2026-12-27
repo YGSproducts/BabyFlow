@@ -1,4 +1,4 @@
-var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"Sleep is longer than 12 hours. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Delete?", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at ", tlToday:"Today\u2019s timeline", tlYesterday:"Yesterday\u2019s timeline", tlDay:"Timeline \u00b7 ", tlEmptyDay:"Nothing logged on this day", notTired:"Probably not tired yet", gettingTired:"May be getting tired", tired:"Probably tired", nextSleep:"Next sleep ", byAge:"Based on age", byDiary:"Based on last 7 days", addBirth:"Add birth date", errBirth:"Enter a birth date", errBirthFuture:"That date is in the future", birthSaved:"Birth date saved", todayLbl:"Today", yesterdayLbl:"Yesterday" };
+var T = { under:"< 1 min", min:" min", hr:" h ", ago:" ago", awake:"Awake for", sleeping:"Sleeping now", since:"Since ", woke:"Woke up at ", noData:"No data yet", fell:"Fell asleep", wokeUp:"Woke up", fed:"Fed now", tlEmpty:"Nothing logged yet today", sleepLbl:"Sleep", feedLbl:"Feed", editTitle:"Edit event", addTitle:"Add earlier event", timeLbl:"Time", fellLbl:"Fell asleep at", wokeLbl:"Woke up at", errTime:"Enter a time", errFuture:"That time is in the future", errLong:"This sleep looks too long. Please check the times", errOpen:"Baby is already marked as sleeping", confirmDel:"Delete?", del:"Delete", unsureHint:"Start time not logged", until:"Until ", errWake:"Enter the time baby woke up", noInfo:"No data", lastLogged:"Last logged: ", noWake:"Wake-up not logged", gap:"No sleep logged", gapFeed:"No feed logged", tapAdd:"Tap to add", now:"now", addGap:"Add missing event", between:"Between ", errRange:"Choose a time between ", deleted:"Event deleted", undo:"Undo", errDup:"This event is already logged", errOverlap:"This overlaps another sleep", feedDup:"Feed already logged at ", tlToday:"Today\u2019s timeline", tlYesterday:"Yesterday\u2019s timeline", tlDay:"Timeline \u00b7 ", tlEmptyDay:"Nothing logged on this day", notTired:"Probably not tired yet", gettingTired:"May be getting tired", tired:"Probably tired", nextSleep:"Next sleep ", byAge:"Based on age", byDiary:"Based on last 7 days", overnight:" \u00b7 overnight", addBirth:"Add birth date", errBirth:"Enter a birth date", errBirthFuture:"That date is in the future", birthSaved:"Birth date saved", todayLbl:"Today", yesterdayLbl:"Yesterday" };
 var I = {
   moon:'<svg viewBox="0 0 24 24"><path d="M19 14.2A7.6 7.6 0 1 1 9.8 5a6.2 6.2 0 0 0 9.2 9.2z"/><path d="M15 2.5h3.5L15 6h3.5"/></svg>',
   sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -41,10 +41,19 @@ function applyTheme(){
 var dayOff = 0, MAX_BACK = 6; /* timeline day: 0 = today, 1 = yesterday ... up to a week back */
 var DAY = 86400000, HOUR = 3600000, MAX_AWAKE = 4*HOUR, MAX_FEED_DAY = 5*HOUR, MAX_FEED_NIGHT = 8*HOUR, MAX_NAP = 4*HOUR, MAX_NIGHT = 12*HOUR;
 function evening(t){ var h = new Date(t).getHours(); return h >= 17 || h < 5; }
-function maxSleep(start){ return evening(start) ? MAX_NIGHT : MAX_NAP; }
+/* Until when a sleep nobody ended still counts as "sleeping now". A night belongs to one sleep even though the date changes:
+   whatever began between 17:00 and 06:00 stays open until 11:00 in the morning */
+var NIGHT_FROM = 17, NIGHT_UNTIL = 11;
+function openUntil(start){
+  var d = new Date(start), h = d.getHours();
+  if(h >= DAY_FROM && h < NIGHT_FROM) return start + MAX_NAP;
+  if(h >= NIGHT_FROM) d.setDate(d.getDate() + 1);
+  return d.setHours(NIGHT_UNTIL, 0, 0, 0);
+}
+function longestEnd(start){ return Math.max(start + MAX_NIGHT, openUntil(start)); } /* a logged sleep past this is probably a typing mistake */
 function maxFeedGap(start){ return evening(start) ? MAX_FEED_NIGHT : MAX_FEED_DAY; }
 /* A sleep nobody ended: he surely woke up, but we don't know when */
-function forgotWake(e, now){ return e.type === "sleep" && e.end === null && (e.wakeUnknown === true || now - e.start > maxSleep(e.start)); } /* wakeUnknown: she logged that she does not know when he woke */
+function forgotWake(e, now){ return e.type === "sleep" && e.end === null && (e.wakeUnknown === true || now > openUntil(e.start)); } /* wakeUnknown: she logged that she does not know when he woke */
 function openSleep(ev, now){ return ev.filter(function(e){ return e.type === "sleep" && e.end === null && !forgotWake(e, now); })[0]; }
 /* ---------- Wake window: how long a baby of this age is usually awake between sleeps ----------
    A general starting point, not medical advice. The ranges are the Cleveland Clinic age chart, unchanged:
@@ -209,10 +218,11 @@ function renderTimeline(){
     var lost = forgotWake(e, now);
     var unsure = e.start === null, isSleep = e.type === "sleep";
     var time = unsure ? T.wokeUp + " " + clock(e.end) : isSleep ? clock(e.start) + (e.end ? " \u2013 " + clock(e.end) : "") : clock(e.start);
+    var cross = !isSleep || unsure || lost || (e.start >= from && (e.end || now) < to) ? "" : T.overnight; /* a night shows on both days */
     var dur = isSleep && !unsure && !lost ? fmt((e.end || now) - e.start) + (e.end ? "" : " \u2026") : "";
     return '<div class="tl-row' + (e === newest ? ' latest' : '') + '">' +
       '<div class="tl-ico">' + (isSleep ? I.moon : I.bottle) + '</div>' +
-      '<div><div class="tl-time">' + time + '</div><div class="tl-label">' + (unsure ? T.unsureHint : lost ? T.noWake : isSleep ? T.sleepLbl : T.feedLbl) + '</div></div>' +
+      '<div><div class="tl-time">' + time + '</div><div class="tl-label">' + (unsure ? T.unsureHint : lost ? T.noWake : isSleep ? T.sleepLbl + cross : T.feedLbl) + '</div></div>' +
       '<div class="tl-dur">' + dur + '</div>' +
       '<button class="tl-edit" data-id="' + e.id + '" aria-label="Edit">' + I.edit + '</button></div>';
   }).join("");
@@ -311,7 +321,7 @@ function saveDlg(){
     err.textContent = end === null ? T.errWake : T.errRange + rangeText(gap); return;
   }
   if((end === null ? start : end) > now){ err.textContent = T.errFuture; return; }
-  if(sleep && start !== null && end !== null && end - start > 12*3600000){ err.textContent = T.errLong; return; }
+  if(sleep && start !== null && end !== null && end > longestEnd(start)){ err.textContent = T.errLong; return; }
   var item = {id: old ? old.id : newId(), type: type, start: start, end: end};
   if(noWake){ item.wakeUnknown = true; }
   var dup = duplicateOf(ev, item);
