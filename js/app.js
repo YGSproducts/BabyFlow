@@ -171,7 +171,18 @@ $("feedBtn").addEventListener("click", function(){
 });
 $("themeBtn").addEventListener("click", function(){ setJSON(THEME, {dark: !document.body.classList.contains("night"), until: nextSwitch()}); render(); });
 setInterval(render, 30000);
-document.addEventListener("visibilitychange", function(){ if(!document.hidden){ render(); } }); /* refresh when coming back to the app */
+/* Coming back to the app: refresh, and after a real break start from a clean home screen */
+var leftAt = null, FRESH_AFTER = 2*60000;
+document.addEventListener("visibilitychange", function(){
+  if(document.hidden){ leftAt = Date.now(); return; }
+  if(leftAt !== null && Date.now() - leftAt >= FRESH_AFTER) freshStart();
+  leftAt = null; render();
+});
+function freshStart(){
+  if(document.querySelector("dialog[open]:not(#dash)")) return; /* in the middle of an edit: leave everything as it was */
+  if($("dash").open) $("dash").close();
+  document.querySelector(".timeline").open = false; dayOff = 0; window.scrollTo(0, 0);
+}
 render();
 /* Stretches between two sleeps, or two feeds, that are too long to be real */
 function gaps(ev, now, from){
