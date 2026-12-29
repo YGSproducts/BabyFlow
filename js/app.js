@@ -218,14 +218,14 @@ function renderTimeline(){
     ? ev.filter(function(e){ return e.end === null ? !forgotWake(e, now) || now - e.start < 24*HOUR : e.end >= from; }) /* includes a night that began yesterday */
     : ev.filter(function(e){ return when(e) < to && (e.end === null ? when(e) : e.end) >= from; }); /* anything that touches that day */
   var holes = gaps(ev, now, from).filter(function(g){ return g.start < to; })
-    .map(function(g){ return g.end > to ? {gap:true, feed:g.feed, start:g.start, end:to - 60000, open:false} : g; }); /* past day: stop the gap at midnight */
+    .map(function(g){ return g.end > to ? {gap:true, feed:g.feed, start:g.start, end:to - 60000, open:false, realEnd:g.end, realOpen:g.open} : g; }); /* past day: the row stops at midnight, but a night may be filled in past it */
 
   var box = $("timeline");
   var rows = today.concat(holes).sort(function(a,b){ return (b.gap ? b.end : when(b)) - (a.gap ? a.end : when(a)); });
   var newest = dayOff === 0 ? rows.filter(function(e){ return !e.gap; })[0] : null;
   if(!rows.length){ box.innerHTML = '<div class="tl-empty">' + (dayOff === 0 ? T.tlEmpty : T.tlEmptyDay) + '</div>'; return; }
   box.innerHTML = rows.map(function(e){
-    if(e.gap){ return '<button class="tl-row tl-gap" data-from="' + e.start + '" data-to="' + e.end + '"' + (e.open ? ' data-open="1"' : '') + (e.feed ? ' data-feed="1"' : '') + '><div><div class="tl-time">' + T.noInfo + '</div><div class="tl-label">' + (e.feed ? T.gapFeed : T.gap) + ' ' + clock(e.start) + ' \u2013 ' + (e.open ? T.now : clock(e.end)) + '</div></div><div class="tl-dur">+ ' + T.tapAdd + '</div></button>'; }
+    if(e.gap){ return '<button class="tl-row tl-gap" data-from="' + e.start + '" data-to="' + (e.realEnd || e.end) + '"' + (e.open || e.realOpen ? ' data-open="1"' : '') + (e.feed ? ' data-feed="1"' : '') + '><div><div class="tl-time">' + T.noInfo + '</div><div class="tl-label">' + (e.feed ? T.gapFeed : T.gap) + ' ' + clock(e.start) + ' \u2013 ' + (e.open ? T.now : clock(e.end)) + '</div></div><div class="tl-dur">+ ' + T.tapAdd + '</div></button>'; }
     var lost = forgotWake(e, now);
     var unsure = e.start === null, isSleep = e.type === "sleep";
     var time = unsure ? T.wokeUp + " " + clock(e.end) : isSleep ? clock(e.start) + (e.end ? " \u2013 " + clock(e.end) : "") : clock(e.start);
@@ -247,6 +247,11 @@ function toTime(ms){ var d = new Date(ms); return pad(d.getHours()) + ":" + pad(
 function withTime(baseMs, hhmm, dayShift){ var p = hhmm.split(":"), d = new Date(baseMs); d.setDate(d.getDate() + (dayShift || 0)); d.setHours(+p[0], +p[1], 0, 0); return d.getTime(); }
 /* New event: the last time the clock showed hh:mm (before the end of the gap, if filling one) */
 function lastTime(hhmm){ var max = gap ? gap.end : Date.now(), t = withTime(max, hhmm); return t > max ? withTime(t, hhmm, -1) : t; }
+/* Filling in a past day: hh:mm on that day, or the day after / before when only that fits the gap */
+function gapTime(hhmm){
+  var t = withTime(gap.dayAt, hhmm), first = gap.start - gap.start % 60000, next = withTime(t, hhmm, 1), prev = withTime(t, hhmm, -1);
+  return t < first && next <= gap.end ? next : t > gap.end && prev >= first ? prev : t;
+}
 /* Existing event: the hh:mm closest to the time it had before */
 function nearTime(hhmm, old){
   if(toTime(old) === hhmm){ return old; }
@@ -314,7 +319,15 @@ function saveDlg(){
   var fs = $("fStart").value, fe = noWake ? "" : $("fEnd").value, start, end;
   if(!unsure && !fs){ err.textContent = T.errTime; return; }
   if(unsure && !fe){ err.textContent = T.errWake; return; }
-  if(sleep && fe){
+  if(gap && gap.dayAt){
+    /* Past day: start from when he fell asleep; the wake-up is the next time the clock showed it, even after midnight */
+    start = unsure ? null : gapTime(fs);
+    end = !sleep ? start : !fe ? null : unsure ? gapTime(fe) : withTime(start, fe);
+    if(sleep && fe && !unsure){
+      if(end <= start){ end = withTime(start, fe, 1); }
+      if(end > gap.end && withTime(start, fs, -1) >= gap.start - gap.start % 60000){ start = withTime(start, fs, -1); end = withTime(end, fe, -1); }
+    }
+  } else if(sleep && fe){
     /* Start from the wake-up time, then go back to when he fell asleep */
     end = old && old.end !== null ? nearTime(fe, old.end) : lastTime(fe);
     if(unsure){ start = null; }
@@ -362,12 +375,12 @@ function toast(msg, actLabel, act){ /* short message at the bottom, with an opti
 $("fUnsure").addEventListener("change", syncType);
 $("fNoWake").addEventListener("change", syncType);
 $("timeline").addEventListener("click", function(e){
-  var g = e.target.closest(".tl-gap"); if(g){ openAdd(g.hasAttribute("data-feed") ? "feed" : "sleep", {start:+g.getAttribute("data-from"), end:+g.getAttribute("data-to"), open:g.hasAttribute("data-open")}); return; }
+  var g = e.target.closest(".tl-gap"); if(g){ openAdd(g.hasAttribute("data-feed") ? "feed" : "sleep", {start:+g.getAttribute("data-from"), end:+g.getAttribute("data-to"), open:g.hasAttribute("data-open"), dayAt: dayOff ? dayStart(dayOff) : 0}); return; }
   var b = e.target.closest(".tl-edit"); if(b){ openEdit(b.getAttribute("data-id")); }
 });
 $("addPast").addEventListener("click", function(){
   if(dayOff === 0){ openAdd(); return; }
-  openAdd(null, {start: dayStart(dayOff), end: dayStart(dayOff - 1) - 60000, day: dayName(dayOff)}); /* add into the day on screen */
+  openAdd(null, {start: dayStart(dayOff), end: dayOff === 1 ? Date.now() : dayStart(dayOff - 2) - 60000, day: dayName(dayOff), dayAt: dayStart(dayOff)}); /* add into the day on screen; a night may end the next morning */
 });
 $("dayPrev").addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); if(dayOff < MAX_BACK){ dayOff++; renderTimeline(); } }); /* in the header: change day, don't fold it */
 $("dayNext").addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); if(dayOff > 0){ dayOff--; renderTimeline(); } });
